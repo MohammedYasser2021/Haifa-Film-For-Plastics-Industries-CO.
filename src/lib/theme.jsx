@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-// Light is the default.  The choice is remembered on this device ("theme" = "light" | "dark").
+// Dark is the default.  The choice is remembered on this device ("theme" = "light" | "dark").
 const KEY = "theme";
-const read = () => { try { return localStorage.getItem(KEY) === "dark" ? "dark" : "light"; } catch { return "light"; } };
+const read = () => { try { return localStorage.getItem(KEY) === "light" ? "light" : "dark"; } catch { return "dark"; } };
 const paint = (theme) => {
   const el = document.documentElement;
   el.classList.toggle("dark", theme === "dark");
@@ -11,7 +11,7 @@ const paint = (theme) => {
 
 paint(read());   // before the first render, so there is no white flash
 
-const Ctx = createContext({ theme: "light", setTheme: () => {}, toggle: () => {} });
+const Ctx = createContext({ theme: "dark", setTheme: () => {}, toggle: () => {} });
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(read);
   const setTheme = useCallback((v) => { try { localStorage.setItem(KEY, v); } catch { /* private mode */ } setThemeState(v); }, []);
