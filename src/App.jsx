@@ -22,9 +22,11 @@ import CustomersManager from "./components/CustomersManager";
 import UsersManager from "./components/UsersManager";
 import BackupPage from "./components/BackupPage";
 import ImportPage from "./components/ImportPage";
+import ProductionPage from "./components/ProductionPage";
 import Modal from "./components/Modal";
+import PageBanner from "./components/SectionArt";
 
-const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"], import: ["navImport", "importSub"] };
+const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"], import: ["navImport", "importSub"] };
 const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 export default function App() {
@@ -99,19 +101,20 @@ export default function App() {
   const doPdf = download(exportPdf);
 
   // a page the role may not open falls back to deliveries
-  const allowed = ["users", "backup"].includes(page) ? role === "owner" : page === "import" ? ["owner", "admin"].includes(role) : true;
+  const allowed = ["users", "backup"].includes(page) ? role === "owner" : page === "import" ? ["owner", "admin"].includes(role) : page === "production" ? ["owner", "admin", "editor"].includes(role) : true;
   const current = allowed ? page : "deliveries";
   const [title, sub] = TITLES[current];
 
   return (
     <AppShell page={current} onPage={setPage} role={role} email={email} onSignOut={signOut}>
-      {/* page heading (desktop) */}
-      <div className="mb-6 hidden items-end justify-between gap-4 lg:flex">
-        <div><h1 className="text-2xl font-bold text-slate-900">{t(title)}</h1><p className="mt-1 text-sm text-slate-500">{t(sub)}</p></div>
-        {current === "deliveries" && (
-          <button onClick={newDelivery} className="flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-sky-700"><Plus size={18} />{t("newDelivery")}</button>
-        )}
-      </div>
+      {/* page banner: title + the animated scene of the section (production and reports draw their own, because the scene follows the tab) */}
+      {!["production", "reports"].includes(current) && (
+        <PageBanner art={current} title={t(title)} sub={t(sub)} actionsClass="hidden lg:flex">
+          {current === "deliveries" && (
+            <button onClick={newDelivery} className="flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-amber-300"><Plus size={18} />{t("newDelivery")}</button>
+          )}
+        </PageBanner>
+      )}
 
       {msg && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{msg}</div>}
 
@@ -151,6 +154,7 @@ export default function App() {
       {!loading && current === "reports" && <Reports list={list} label={label} customers={customers} />}
       {!loading && current === "customers" && <div className={card}><CustomersManager customers={customers} list={list} canDelete={canDelete} onChanged={reload} /></div>}
       {!loading && current === "import" && <ImportPage list={list} customers={customers} onSaved={reload} />}
+      {current === "production" && <ProductionPage role={role} customers={customers} onCustomersChanged={reload} />}
       {current === "users" && <div className={card}><UsersManager /></div>}
       {current === "backup" && <BackupPage list={list} customers={customers} />}
 

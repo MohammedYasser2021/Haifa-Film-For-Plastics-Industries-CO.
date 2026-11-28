@@ -24,6 +24,7 @@ export const extra = {
     deleteManyTitle: "Delete selected deliveries", deleteManyMsg: "{0} deliveries will be deleted.",
     deleteAllTitle: "Delete ALL deliveries", deleteAllMsg: "{0} deliveries in the current list will be deleted.", deleteAllAgainTitle: "Are you absolutely sure?", deleteAllAgainMsg: "{0} deliveries will be deleted for good. Use Backup first if you may need them.",
     deletedN: "Deleted", deleteFailedN: "Could not delete",
+    theme: "Appearance", lightMode: "Light", darkMode: "Dark",
   },
   zh: {
     guestTag: "精工制造的塑料薄膜",
@@ -50,5 +51,6 @@ export const extra = {
     deleteManyTitle: "删除所选发货单", deleteManyMsg: "将删除 {0} 张发货单。",
     deleteAllTitle: "删除全部发货单", deleteAllMsg: "当前列表中的 {0} 张发货单将被删除。", deleteAllAgainTitle: "您确定吗？", deleteAllAgainMsg: "{0} 张发货单将被永久删除。如可能需要，请先备份。",
     deletedN: "已删除", deleteFailedN: "删除失败",
+    theme: "外观", lightMode: "浅色", darkMode: "深色",
   },
 };

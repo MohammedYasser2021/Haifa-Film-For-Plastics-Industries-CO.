@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import LanguageSwitch from "./LanguageSwitch";
+import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { Spinner } from "./Spinner";
 import { Gear } from "./Gear";
@@ -30,7 +31,7 @@ export default function Login() {
       <Gear size={420} teeth={16} className="gear-slow pointer-events-none absolute -start-28 -top-28 text-white/[0.05]" />
       <Gear size={340} teeth={14} className="gear-slow-rev pointer-events-none absolute -bottom-24 -end-20 text-white/[0.05]" />
       <div className="dots pointer-events-none absolute inset-0" />
-      <div className="absolute end-4 top-4 z-10"><LanguageSwitch /></div>
+      <div className="absolute end-4 top-4 z-10 flex items-center gap-2"><ThemeToggle /><LanguageSwitch /></div>
       <div className="relative z-10 grid w-full max-w-5xl items-center gap-10 lg:grid-cols-2">
         <div className="hidden text-white lg:block">
           <h2 className="text-4xl font-bold leading-tight">{COMPANY_SHORT}<span className="block text-xl font-medium text-sky-200">{COMPANY_SUB}</span></h2>

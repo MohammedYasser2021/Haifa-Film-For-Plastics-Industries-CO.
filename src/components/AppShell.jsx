@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { List, BarChart3, Building2, Users, Download, Upload, MoreHorizontal, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { List, Factory, BarChart3, Building2, Users, Download, Upload, MoreHorizontal, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import LanguageSwitch from "./LanguageSwitch";
+import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { COMPANY_SHORT, COMPANY_SUB } from "../lib/utils";
 
 const NAV = [
   { k: "deliveries", icon: List, label: "navDeliveries" },
+  { k: "production", icon: Factory, label: "navProduction", roles: ["owner", "admin", "editor"] },
   { k: "reports", icon: BarChart3, label: "reports" },
   { k: "customers", icon: Building2, label: "customers" },
   { k: "import", icon: Upload, label: "navImport", roles: ["owner", "admin"] },
@@ -60,12 +62,14 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
         {collapsed ? (
           <div className="flex flex-col items-center gap-2 border-t border-slate-100 py-4">
             <button onClick={() => setLang(lang === "en" ? "zh" : "en")} title={t("language")} className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600 hover:bg-slate-200">{lang === "en" ? "中" : "EN"}</button>
+            <ThemeToggle />
             <div title={email} className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-700">{initial}</div>
             <button title={t("signOut")} onClick={onSignOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><LogOut size={18} /></button>
           </div>
         ) : (
           <div className="space-y-3 border-t border-slate-100 p-4">
             <LanguageSwitch />
+            <ThemeToggle variant="switch" />
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-700">{initial}</div>
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-800">{email}</p><p className="text-xs text-slate-500">{t(role)}</p></div>
@@ -81,7 +85,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
           <img src={logo} alt="Haifa Film" className="h-10 w-auto shrink-0 object-contain" />
           <div className="min-w-0 leading-tight"><p className="truncate text-[11px] text-slate-500">{COMPANY_SHORT} {COMPANY_SUB}</p><p className="truncate text-base font-semibold text-slate-900">{current ? t(current.label) : ""}</p></div>
         </div>
-        <LanguageSwitch />
+        <div className="flex shrink-0 items-center gap-2"><ThemeToggle /><LanguageSwitch /></div>
       </header>
 
       <div className={`transition-[padding] duration-200 ${collapsed ? "lg:ps-[76px]" : "lg:ps-64"}`}>
@@ -95,7 +99,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
             <Icon size={22} />{t(label)}
           </button>
         ))}
-        <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${["users", "backup"].includes(page) ? "text-sky-600" : "text-slate-500"}`}>
+        <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${items.slice(3).some((n) => n.k === page) ? "text-sky-600" : "text-slate-500"}`}>
           <MoreHorizontal size={22} />{t("more")}
         </button>
       </nav>

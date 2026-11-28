@@ -3,6 +3,7 @@ import { LogOut } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import LanguageSwitch from "./LanguageSwitch";
+import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { Gear } from "./Gear";
 import { FactoryScene, MachineArt, RollsArt, QualityArt } from "./FactoryArt";
@@ -28,7 +29,7 @@ export default function GuestHome() {
         <header className="relative z-10 flex items-center justify-between gap-2 px-4 py-3 sm:px-8">
           <div className="flex items-center gap-3"><div className="rounded-xl bg-white p-1.5 shadow-lg"><img src={logo} alt="Haifa Film" className="h-12 w-auto object-contain" /></div>
             <div className="leading-tight"><p className="text-sm font-bold">{COMPANY_SHORT}</p><p className="text-[11px] text-sky-200">{COMPANY_SUB}</p></div></div>
-          <div className="flex items-center gap-3 text-xs text-sky-100"><LanguageSwitch /><span className="hidden md:inline">{email}</span>
+          <div className="flex items-center gap-3 text-xs text-sky-100"><ThemeToggle /><LanguageSwitch /><span className="hidden md:inline">{email}</span>
             <button title={t("signOut")} onClick={signOut} className="rounded p-1.5 hover:bg-white/10"><LogOut size={18} /></button></div>
         </header>
         <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-8 px-6 pb-28 pt-8 lg:grid-cols-2 lg:pt-14">

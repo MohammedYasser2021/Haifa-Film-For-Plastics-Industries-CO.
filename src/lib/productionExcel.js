@@ -1,0 +1,480 @@
+import ExcelJS from "exceljs";
+import { SHEET_STYLE } from "./sheetStyles";
+import { makeTranslator } from "./exportTranslate";
+import { STAGES, STAGE_KEYS, hasVal, num, uid, summarize, wasteOf, SPEC_RE, specLen, inRange } from "./production";
+
+// ---- styles matching the original September production workbook ----
+const thin = { style: "thin", color: { argb: "FF000000" } };
+const medium = { style: "medium", color: { argb: "FF000000" } };
+const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
+const BORDER_MED = { top: medium, left: medium, bottom: medium, right: medium };
+const FILL = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+
+// Original palette from 吹塑投产 / 印刷投产 / 涂布投产
+const C = {
+  // Exact colours from original September workbook
+  green:  "FF92D050",   // blow: date / plan / output
+  yellow: "FFFFFF00",   // blow: material issue
+  pink:   "FFFADADE",   // waste column
+  // print: theme accent1 (#4874CB) + tint 0.6  => B5C7EA
+  // print: theme accent4 (#75BD42) + tint 0.8  => E3F1D9
+  blue:   "FFB5C7EA",   // print material group + coat all headers
+  blue2:  "FFE3F1D9",   // print output group
+  white:  "FFFFFFFF",
+  light:  "FFF2F2F2",   // subtle alt row
+  total:  "FFE2E8F0",
+};
+
+const TOTAL_MARK = "合计 Total";   // first cell of the totals row; the importer skips such a row
+const utc = (iso) => new Date(`${iso}T00:00:00Z`);
+const byDate = (a, b) => a.date.localeCompare(b.date) || STAGE_KEYS.indexOf(a.stage) - STAGE_KEYS.indexOf(b.stage);
+
+export const pickEntries = (entries, { stages, from, to }) =>
+  entries.filter((e) => stages.includes(e.stage) && inRange(e.date, { from, to })).sort(byDate);
+
+const headText = (it, headerLang) =>
+  headerLang === "en" ? it.en : headerLang === "both" ? `${it.zh}\n${it.en}` : it.zh;
+
+// "2026-09-01" -> "9.1"  (the way the date is written on the paper sheets: month.day, as text)
+const mdText = (iso) => { const [, m, d] = iso.split("-"); return `${+m}.${+d}`; };
+
+// =====================================================================  EXPORT  =====
+// opts: { entries, stages, from, to, repeatDate, summary, headerLang: "zh" | "en" | "both" }  ->  ExcelJS workbook
+export function buildWorkbook({ entries, stages, from, to, repeatDate = false, summary = true, headerLang = "zh", customers = [] }) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Production System";
+  wb.created = new Date();
+  const picked = pickEntries(entries, { stages, from, to });
+  const order = STAGE_KEYS.filter((k) => stages.includes(k));
+  if (summary && order.length) addSummary(wb, picked, order, headerLang);
+  order.forEach((k) => addStageSheet(wb, STAGES[k], picked.filter((e) => e.stage === k), { repeatDate, headerLang, totals: summary, tr: makeTranslator(headerLang, customers) }));
+  return wb;
+}
+
+// ExcelJS style objects built from the spec taken out of the original workbook (lib/sheetStyles.js)
+const bdr = (x) => (x ? { style: x, color: { argb: "FF000000" } } : undefined);
+const applyStyle = (cell, s, { latin = false } = {}) => {
+  cell.font = { name: s.fn, size: s.fs, bold: s.fb, ...(s.fc ? { color: { argb: s.fc } } : {}) };
+  cell.fill = s.fill ? FILL(s.fill) : { type: "pattern", pattern: "none" };
+  cell.border = { left: bdr(s.bd[0]), right: bdr(s.bd[1]), top: bdr(s.bd[2]), bottom: bdr(s.bd[3]) };
+  cell.alignment = { horizontal: "center", vertical: "middle", wrapText: s.wrap };
+  if (s.nf && s.nf !== "General") cell.numFmt = s.nf;
+};
+
+function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k, v) => v }) {
+  const SP = SHEET_STYLE[st.key];
+  // Sheet name follows header language (Chinese original names, or English)
+  const sheetName = headerLang === "zh" ? SP.sheetZh : SP.sheetEn;   // "Blown Film Production" / "Printing Production" / "Coating Production"
+  const ws = wb.addWorksheet(sheetName);
+  const n = st.layout.length;
+  const inGroup = (i) => st.groups.find((g) => i >= g.from && i <= g.to);
+
+  // ---- two header rows: every cell takes its style from the original sheet; zh texts are the original texts ----
+  st.layout.forEach((it, i) => {
+    const g = inGroup(i);
+    const top = ws.getCell(1, i + 1);
+    const low = ws.getCell(2, i + 1);
+    const o1 = SP.head[0][i], o2 = SP.head[1][i];
+    const txt = (o, fallback) => (!o.v ? fallback : headerLang === "zh" ? o.vz || fallback : headerLang === "both" ? `${o.vz || ""}\n${o.v}` : o.v);   // en = the English workbook texts, zh = the original Chinese ones
+    if (g) {
+      if (i === g.from) top.value = txt(o1, headText(g, headerLang));
+      low.value = txt(o2, headText(it, headerLang));
+    } else {
+      top.value = txt(o1, headText(it, headerLang));
+      ws.mergeCells(1, i + 1, 2, i + 1);
+    }
+  });
+  st.groups.forEach((g) => ws.mergeCells(1, g.from + 1, 1, g.to + 1));
+  for (let c = 0; c < n; c++) { applyStyle(ws.getCell(1, c + 1), SP.head[0][c]); applyStyle(ws.getCell(2, c + 1), SP.head[1][c]); }
+  ws.getRow(1).height = headerLang === "both" ? 34 : SP.headH[0];
+  ws.getRow(2).height = headerLang === "both" ? 48 : SP.headH[1];
+
+  // ---- data rows: one block of rows per day; date / materials / signer only on first row of the day ----
+  let row = 3;
+  list.forEach((e) => {
+    const count = Math.max(e.lines.length, 1);
+    for (let j = 0; j < count; j++) {
+      const ln = e.lines[j] || {};
+      const isFirst = j === 0;
+      st.layout.forEach((it, i) => {
+        const cell = ws.getCell(row, i + 1);
+        let v = null;
+        if (it.t === "date") {
+          if (isFirst || repeatDate) v = mdText(e.date);   // text "9.1", exactly like the sheet (the importer reads it back)
+        } else if (it.t === "mat") {
+          if (isFirst && hasVal(e.mats[it.k])) v = e.mats[it.k];
+        } else if (it.t === "signer") {
+          if (isFirst && e.signer) v = e.signer;
+        } else if (it.t === "line") {
+          const kind = it.k === "waste" || it.k === "note" ? "note" : st.lines.find((f) => f.k === it.k)?.kind;
+          v = hasVal(ln[it.k]) ? tr(kind, ln[it.k]) : null;   // film types / customers / notes follow the language of the headings
+        }
+        cell.value = v;   // blank columns intentionally left empty
+        applyStyle(cell, SP.body[i]);
+      });
+      ws.getRow(row).height = SP.rowH;
+      row++;
+    }
+  });
+
+  // ---- totals row: NOT in the original sheet -> only when the "summary" option is ticked (importer skips TOTAL_MARK) ----
+  if (totals && list.length) {
+    const first = 3;
+    const last = row - 1;
+    const tr = row;
+    st.layout.forEach((it, i) => {
+      const cell = ws.getCell(tr, i + 1);
+      cell.font = { name: "宋体", bold: true, size: SP.body[i].fs };
+      cell.fill = FILL(C.total);
+      cell.border = BORDER;
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      const isNumericMat = it.t === "mat" && !st.mats.find((m) => m.k === it.k)?.text;
+      const isNumericLine = it.t === "line" && st.lines.find((f) => f.k === it.k)?.kind === "num";
+      if (i === 0) cell.value = TOTAL_MARK;
+      if (isNumericMat || isNumericLine) {
+        const col = ws.getColumn(i + 1).letter;
+        const result = list.reduce(
+          (s, e) => s + (it.t === "mat" ? num(e.mats[it.k]) : e.lines.reduce((a, ln) => a + num(ln[it.k]), 0)),
+          0
+        );
+        cell.value = { formula: `SUM(${col}${first}:${col}${last})`, result };
+      }
+    });
+    ws.getRow(tr).height = 24;
+  }
+
+  // ---- column widths, page setup and view: from the original workbook ----
+  for (let i = 0; i < n; i++) ws.getColumn(i + 1).width = SP.widths[i] || 9;
+  ws.properties.defaultRowHeight = SP.defH;
+  ws.views = [{ zoomScale: SP.zoom, zoomScaleNormal: SP.zoom }];   // no frozen panes in the original
+  ws.pageSetup = { orientation: "landscape", paperSize: 9, scale: SP.scale };
+  ws.pageSetup.margins = SP.margins;
+}
+
+// one line per day, the main numbers of each selected stage side by side
+function addSummary(wb, picked, order, headerLang) {
+  const ws = wb.addWorksheet(headerLang === "en" ? "Summary" : "汇总");
+  const days = [...new Set(picked.map((e) => e.date))].sort();
+  const cols = [];
+  order.forEach((k) => STAGES[k].sumCols.forEach(([lab], i) => cols.push({ k, i, lab })));
+  const L = {
+    p_rolls: ["卷数", "Rolls"],
+    p_outMeters: ["产出米数", "Output meters"],
+    p_matKg: ["领料合计(KG)", "Materials (kg)"],
+    p_rawMeters: ["领用米数", "Raw meters used"],
+    p_tubes: ["管子/卷数", "Tubes"],
+  };
+  const lab = (c) => (headerLang === "en" ? L[c][1] : headerLang === "both" ? `${L[c][0]}\n${L[c][1]}` : L[c][0]);
+  const fontName = headerLang === "en" ? "Arial" : "宋体";
+
+  ws.mergeCells(1, 1, 2, 1);
+  ws.getCell(1, 1).value = headerLang === "en" ? "Date" : "日期";
+  let c0 = 2;
+  order.forEach((k) => {
+    const cnt = STAGES[k].sumCols.length;
+    ws.mergeCells(1, c0, 1, c0 + cnt - 1);
+    ws.getCell(1, c0).value =
+      headerLang === "en" ? STAGES[k].en : headerLang === "both" ? `${STAGES[k].zh} ${STAGES[k].en}` : STAGES[k].zh;
+    c0 += cnt;
+  });
+  cols.forEach((c, i) => {
+    ws.getCell(2, i + 2).value = lab(c.lab);
+  });
+  for (let r = 1; r <= 2; r++) {
+    for (let c = 1; c <= cols.length + 1; c++) {
+      const cell = ws.getCell(r, c);
+      cell.font = { name: fontName, bold: true, size: 9, color: { argb: "FF000000" } };
+      cell.fill = FILL(C.green);
+      cell.border = BORDER;
+      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+    }
+  }
+  ws.getRow(1).height = 24;
+  ws.getRow(2).height = headerLang === "both" ? 34 : 24;
+
+  days.forEach((d, ri) => {
+    const r = 3 + ri;
+    const dc = ws.getCell(r, 1);
+    dc.value = utc(d);
+    dc.numFmt = "yyyy-mm-dd";
+    cols.forEach((c, i) => {
+      const es = picked.filter((e) => e.stage === c.k && e.date === d);
+      const v = es.length ? STAGES[c.k].sumCols[c.i][1](summarize(c.k, es)) : null;
+      const cell = ws.getCell(r, i + 2);
+      cell.value = v || null;
+      cell.numFmt = "#,##0.##";
+    });
+    for (let c = 1; c <= cols.length + 1; c++) {
+      const cell = ws.getCell(r, c);
+      cell.font = { name: fontName, size: 9 };
+      cell.border = BORDER;
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+      if (ri % 2 === 1) cell.fill = FILL(C.light);
+    }
+  });
+  if (days.length) {
+    const tr = 3 + days.length;
+    ws.getCell(tr, 1).value = TOTAL_MARK;
+    cols.forEach((c, i) => {
+      const col = ws.getColumn(i + 2).letter;
+      const result = days.reduce((s, d) => {
+        const es = picked.filter((e) => e.stage === c.k && e.date === d);
+        return s + (es.length ? STAGES[c.k].sumCols[c.i][1](summarize(c.k, es)) : 0);
+      }, 0);
+      const cell = ws.getCell(tr, i + 2);
+      cell.value = { formula: `SUM(${col}3:${col}${tr - 1})`, result };
+      cell.numFmt = "#,##0.##";
+    });
+    for (let c = 1; c <= cols.length + 1; c++) {
+      const cell = ws.getCell(tr, c);
+      cell.font = { name: fontName, bold: true, size: 9 };
+      cell.fill = FILL(C.total);
+      cell.border = BORDER;
+      cell.alignment = { horizontal: "center", vertical: "middle" };
+    }
+  }
+  ws.getColumn(1).width = 13;
+  cols.forEach((_, i) => {
+    ws.getColumn(i + 2).width = 16;
+  });
+  ws.views = [{ state: "frozen", xSplit: 1, ySplit: 2 }];
+}
+
+export function exportFileName({ stages, from, to }) {
+  const tag = STAGE_KEYS.every((k) => stages.includes(k)) ? "all" : STAGE_KEYS.filter((k) => stages.includes(k)).join("-");
+  const range = !from && !to ? "all-dates" : from && from === to ? from : `${from || "start"}_${to || "end"}`;
+  return `production_${tag}_${range}.xlsx`;
+}
+
+// browser download
+export async function exportProduction(opts) {
+  const buf = await buildWorkbook(opts).xlsx.writeBuffer();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  a.download = exportFileName(opts);
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// =====================================================================  IMPORT  =====
+const cellVal = (v) =>
+  v && typeof v === "object" && !(v instanceof Date)
+    ? v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : null)
+    : v;
+const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
+const validIso = (y, mo, d) => {
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+};
+const iso = (y, mo, d) => `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+// "9.1" (month.day, the way the sheets are written), "2026-09-01", a real Excel date.  -> { iso } | { iso, guess } | { bad }
+export function parseDateCell(v, year) {
+  if (v instanceof Date) return { iso: v.toISOString().slice(0, 10) };
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (m) return validIso(+m[1], +m[2], +m[3]) ? { iso: iso(+m[1], +m[2], +m[3]) } : { bad: true };
+  m = s.match(/^(\d{1,2})[./-](\d{1,2})$/);
+  if (m) {
+    const mo = +m[1],
+      d = +m[2];
+    if (!validIso(year, mo, d)) return { bad: true };
+    return typeof v === "number" ? { iso: iso(year, mo, d), guess: true } : { iso: iso(year, mo, d) };
+  }
+  return { bad: true };
+}
+
+export function stageOfSheet(name) {
+  const s = String(name);
+  if (/吹塑|blow/i.test(s)) return "blow";
+  if (/印刷|print/i.test(s)) return "print";
+  if (/涂布|coat/i.test(s)) return "coat";
+  return null;
+}
+
+// ---- which sheet column holds which field: found by the HEADING TEXT (Chinese or English), so sheets with extra / missing columns still import ----
+// (the head-office coating sheet has 17 columns - extra "原膜品类型号规格" and "成品膜" - while the sheet this system exports has 14)
+const SIGNER_KEYS = ["领料人签字", "issuedbysignature", "issuedby"].map(norm);
+const TOTAL_ROW = /^\s*(合\s*计|小\s*计|总\s*计|total|subtotal|sum)/i;
+const colHeadText = (ws, c) => {
+  const g = (r) => { const v = cellVal(ws.getRow(r).getCell(c).value); return hasVal(v) ? norm(v) : ""; };
+  return g(2) || g(1);
+};
+export function mapColumns(ws, stage) {
+  const st = STAGES[stage], SP = SHEET_STYLE[stage];
+  const nCols = Math.max(ws.columnCount, st.layout.length);
+  const heads = Array.from({ length: nCols }, (_, c) => colHeadText(ws, c + 1));
+  const inGroup = (i) => st.groups.some((g) => i >= g.from && i <= g.to);
+  const keysOf = (it, i) => [it.zh, it.en, SP.head[1][i]?.v, SP.head[1][i]?.vz, ...(inGroup(i) ? [] : [SP.head[0][i]?.v, SP.head[0][i]?.vz])].map(norm).filter(Boolean);
+  const colOf = st.layout.map(() => null);
+  const used = new Set([0]);
+  colOf[0] = 0;   // the date is always the first column
+  let wanted = 0, found = 0;
+  st.layout.forEach((it, i) => {
+    if (i === 0 || it.t === "blank") return;
+    wanted++;
+    const keys = keysOf(it, i);
+    const c = heads.findIndex((h, ci) => h && !used.has(ci) && keys.includes(h));
+    if (c >= 0) { used.add(c); colOf[i] = c; found++; }
+  });
+  if (found < Math.ceil(wanted * 0.6)) return { colOf: st.layout.map((_, i) => i), signerCol: null };   // no readable headings -> the old fixed positions
+  let signerCol = st.layout.findIndex((it) => it.t === "signer");
+  signerCol = signerCol >= 0 && colOf[signerCol] != null ? null : heads.findIndex((h, ci) => h && !used.has(ci) && SIGNER_KEYS.includes(h));   // signer column the layout does not have (coating)
+  return { colOf, signerCol: signerCol >= 0 ? signerCol : null };
+}
+
+// buffer -> { entries (one per stage+day, with `issues`), found: {blow:{days,rows},..} }
+export async function parseWorkbook(buffer, { year }) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  const entries = new Map();
+  const found = {};
+  wb.eachSheet((ws) => {
+    const stage = stageOfSheet(ws.name);
+    if (!stage) return;
+    const st = STAGES[stage];
+    found[stage] = { rows: 0 };
+    let cur = null;
+    const { colOf, signerCol } = mapColumns(ws, stage);
+    for (let r = 3; r <= ws.rowCount; r++) {
+      const row = ws.getRow(r);
+      const vals = st.layout.map((_, i) => (colOf[i] == null ? null : cellVal(row.getCell(colOf[i] + 1).value)));
+      const extraSigner = signerCol == null ? null : cellVal(row.getCell(signerCol + 1).value);
+      if (vals.every((v) => !hasVal(v)) && !hasVal(extraSigner)) continue;
+      if (typeof vals[0] === "string" && (vals[0].startsWith(TOTAL_MARK) || TOTAL_ROW.test(vals[0]))) continue;   // a totals row of the sheet is never data
+      const issues = [];
+      const addIssue = (code, level, ...args) => issues.push({ code, level, args });
+
+      if (hasVal(vals[0])) {
+        const d = parseDateCell(vals[0], year);
+        if (d.bad) addIssue("badDate", "warn", r, String(vals[0]).trim());
+        else {
+          cur = d.iso;
+          if (d.guess) addIssue("dateGuess", "warn", r, String(vals[0]), d.iso);
+        }
+      }
+      if (!cur) {
+        entries.set(
+          `noDate|${stage}`,
+          entries.get(`noDate|${stage}`) || { id: uid(), stage, date: "", mats: {}, signer: "", notes: "", lines: [], issues: [] }
+        );
+        if (!entries.get(`noDate|${stage}`).issues.length)
+          entries.get(`noDate|${stage}`).issues.push({ code: "noDate", level: "error", args: [r] });
+        continue;
+      }
+      const key = `${stage}|${cur}`;
+      if (!entries.has(key))
+        entries.set(key, { id: uid(), stage, date: cur, mats: {}, signer: "", notes: "", lines: [], issues: [] });
+      const e = entries.get(key);
+      issues.forEach((x) => e.issues.push(x));
+
+      if (hasVal(extraSigner) && typeof extraSigner !== "boolean" && !e.signer) e.signer = String(extraSigner).trim();
+      const line = {};
+      st.layout.forEach((it, i) => {
+        const v = vals[i];
+        if (!hasVal(v) || typeof v === "boolean") return;   // TRUE / FALSE cells are leftovers of the sheet (not data): skipped, no warning
+        if (it.t === "mat") {
+          const mt = st.mats.find((x) => x.k === it.k);
+          if (mt.text) e.mats[it.k] = hasVal(e.mats[it.k]) ? `${e.mats[it.k]} / ${String(v).trim()}` : String(v).trim();
+          else if (typeof v !== "boolean" && Number.isFinite(Number(String(v).replace(/,/g, ""))))
+            e.mats[it.k] = (e.mats[it.k] || 0) + num(v);
+          else e.issues.push({ code: "badNum", level: "warn", args: [r, String(v).trim().toUpperCase()] });
+        } else if (it.t === "signer") {
+          if (!e.signer) e.signer = String(v).trim();
+        } else if (it.t === "line") {
+          const f = st.lines.find((x) => x.k === it.k);
+          if (f.kind === "num") {
+            if (typeof v === "boolean") e.issues.push({ code: "badNum", level: "warn", args: [r, String(v).toUpperCase()] });
+            else if (Number.isFinite(Number(String(v).replace(/,/g, "")))) line[it.k] = num(v);
+            else {
+              line[it.k] = String(v).trim();
+              e.issues.push({ code: "badNum", level: "warn", args: [r, String(v).trim()] });
+            }
+          } else line[it.k] = v instanceof Date ? v.toISOString().slice(0, 10) : String(v).trim();
+        }
+      });
+      if (Object.keys(line).length) {
+        e.lines.push(line);
+        found[stage].rows++;
+      }
+    }
+  });
+  const list = [...entries.values()];
+  list.forEach((e) => {
+    e.mats = Object.fromEntries(Object.entries(e.mats).map(([k, v]) => [k, typeof v === "number" ? +v.toFixed(4) : v]));
+  });
+  Object.keys(found).forEach((k) => {
+    found[k].days = list.filter((e) => e.stage === k && e.date).length;
+  });
+  return { entries: list, found };
+}
+
+export async function readProductionFile(file, opts) {
+  return parseWorkbook(await file.arrayBuffer(), opts);
+}
+
+// ---------- checks before saving ----------
+const BIG_MAT = 3000; // kg per day: far above anything normal -> almost surely a typing / copy mistake
+export function reviewEntries(parsed, { existing, customers }) {
+  const byKey = new Map(existing.map((e) => [`${e.stage}|${e.date}`, e]));
+  const custMap = new Map();
+  customers.forEach((c) => {
+    custMap.set(norm(c.nameEn), c.nameEn);
+    if (c.nameZh) custMap.set(norm(c.nameZh), c.nameEn);
+  });
+  const seen = new Set();
+  const rows = parsed.map((src) => {
+    const e = { ...src, lines: src.lines.map((l) => ({ ...l })) };
+    const issues = [...src.issues];
+    const st = STAGES[e.stage];
+    const add = (code, level, ...args) => issues.push({ code, level, args });
+
+    const unknown = new Set();
+    e.lines.forEach((l) => {
+      if (l.customer) {
+        const hit = custMap.get(norm(l.customer));
+        if (hit) l.customer = hit;
+        else unknown.add(l.customer);
+      }
+    });
+    if (unknown.size) add("newCust", "warn", [...unknown].slice(0, 4).join(", "));
+
+    st.mats.forEach((mt) => {
+      if (!mt.text && num(e.mats[mt.k]) >= BIG_MAT) add("bigMat", "warn", mt.en.replace(/\s*\(kg\)/i, ""), num(e.mats[mt.k]));
+    });
+    const bad = new Set();
+    e.lines.forEach((l) =>
+      st.lines
+        .filter((f) => f.kind === "spec")
+        .forEach((f) => {
+          if (l[f.k] && !SPEC_RE.test(l[f.k])) bad.add(String(l[f.k]));
+        })
+    );
+    if (bad.size) add("badSpec", "warn", [...bad].slice(0, 3).join(", "));
+    if (e.stage === "blow") {
+      const n = e.lines.filter(
+        (l) => num(l.rolls) && specLen(l.spec) && num(l.meters) && Math.abs(num(l.rolls) * specLen(l.spec) - num(l.meters)) > 1
+      ).length;
+      if (n) add("rollsMismatch", "warn", n);
+    }
+
+    const key = `${e.stage}|${e.date}`;
+    const ex = e.date ? byKey.get(key) : null;
+    if (e.date && seen.has(key)) add("dupInFile", "error");
+    seen.add(key);
+    if (!e.lines.length && !Object.keys(e.mats).length && e.date) add("emptyDay", "error");
+    if (ex) e.id = ex.id;
+    const status = issues.some((i) => i.level === "error") ? "error" : ex ? "exists" : issues.length ? "review" : "ok";
+    return {
+      id: `${key}|${e.id}`,
+      entry: e,
+      issues,
+      status,
+      existing: !!ex,
+      wasteM: e.lines.reduce((s, l) => s + wasteOf(l.waste).m, 0),
+    };
+  });
+  return rows.sort(
+    (a, b) => STAGE_KEYS.indexOf(a.entry.stage) - STAGE_KEYS.indexOf(b.entry.stage) || a.entry.date.localeCompare(b.entry.date)
+  );
+}
