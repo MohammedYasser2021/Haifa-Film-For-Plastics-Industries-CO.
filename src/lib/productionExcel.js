@@ -25,6 +25,12 @@ const C = {
   total:  "FFE2E8F0",
 };
 
+// Blown-film sheet only (taken from 吹塑投产 of the head-office workbook): printed page header / footer, closed outer frame, filter on the heading row.
+// zh = the original texts, en = their translation.   Other stages: not set here (unchanged).
+const PRINT_TEXT = {
+  blow: { zh: ["吹膜投产表", "确认人（签字）："], en: ["Blown Film Production Sheet", "Confirmed by (signature):"] },
+};
+
 const TOTAL_MARK = "合计 Total";   // first cell of the totals row; the importer skips such a row
 const utc = (iso) => new Date(`${iso}T00:00:00Z`);
 const byDate = (a, b) => a.date.localeCompare(b.date) || STAGE_KEYS.indexOf(a.stage) - STAGE_KEYS.indexOf(b.stage);
@@ -47,7 +53,7 @@ export function buildWorkbook({ entries, stages, from, to, repeatDate = false, s
   const picked = pickEntries(entries, { stages, from, to });
   const order = STAGE_KEYS.filter((k) => stages.includes(k));
   if (summary && order.length) addSummary(wb, picked, order, headerLang);
-  order.forEach((k) => addStageSheet(wb, STAGES[k], picked.filter((e) => e.stage === k), { repeatDate, headerLang, totals: summary, tr: makeTranslator(headerLang, customers) }));
+  order.forEach((k) => addStageSheet(wb, STAGES[k], picked.filter((e) => e.stage === k), { repeatDate, headerLang, totals: summary, tr: makeTranslator(headerLang, customers, k) }));
   return wb;
 }
 
@@ -70,6 +76,8 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
   const inGroup = (i) => st.groups.find((g) => i >= g.from && i <= g.to);
 
   // ---- two header rows: every cell takes its style from the original sheet; zh texts are the original texts ----
+  // ORDER MATTERS: values first, then the style of EVERY header cell, and only then the merges.  (Styling after merging lets the style of the
+  // last cell of a merged range overwrite the first one - the heading lost its fill / bold / font size.)
   st.layout.forEach((it, i) => {
     const g = inGroup(i);
     const top = ws.getCell(1, i + 1);
@@ -81,13 +89,14 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
       low.value = txt(o2, headText(it, headerLang));
     } else {
       top.value = txt(o1, headText(it, headerLang));
-      ws.mergeCells(1, i + 1, 2, i + 1);
     }
   });
-  st.groups.forEach((g) => ws.mergeCells(1, g.from + 1, 1, g.to + 1));
   for (let c = 0; c < n; c++) { applyStyle(ws.getCell(1, c + 1), SP.head[0][c]); applyStyle(ws.getCell(2, c + 1), SP.head[1][c]); }
-  ws.getRow(1).height = headerLang === "both" ? 34 : SP.headH[0];
-  ws.getRow(2).height = headerLang === "both" ? 48 : SP.headH[1];
+  st.layout.forEach((it, i) => { if (!inGroup(i)) ws.mergeCells(1, i + 1, 2, i + 1); });
+  st.groups.forEach((g) => ws.mergeCells(1, g.from + 1, 1, g.to + 1));
+  ws.getRow(1).height = headerLang === "both" ? 36 : SP.headH[0];
+  // the English headings are longer than the Chinese ones (e.g. "Black Masterbatch (KG)" = 3 lines in an 8.5-wide column): taller 2nd heading row, so no text is cut
+  ws.getRow(2).height = headerLang === "both" ? 52 : headerLang === "en" && st.key === "blow" ? Math.max(SP.headH[1], 44) : SP.headH[1];
 
   // ---- data rows: one block of rows per day; date / materials / signer only on first row of the day ----
   let row = 3;
@@ -143,8 +152,32 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     ws.getRow(tr).height = 24;
   }
 
+  // ---- blown-film sheet: closed medium outer frame (the original has it round the top of the table), filter A2:O<last row>, page header / footer ----
+  if (st.key === "blow") {
+    const lastRow = Math.max(row - 1, 2);                       // last DATA row
+    const lastAll = totals && list.length ? row : lastRow;      // incl. the totals row, when there is one
+    for (let r = 3; r <= lastAll; r++) {
+      const l = ws.getCell(r, 1), rt = ws.getCell(r, n);
+      l.border = { ...l.border, left: medium };
+      rt.border = { ...rt.border, right: medium };
+    }
+    for (let c = 1; c <= n; c++) { const b = ws.getCell(lastAll, c); b.border = { ...b.border, bottom: medium }; }
+    ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: Math.max(lastRow, 3), column: n - 1 } };   // A2:O.. - like the original (the last column, waste, is outside the filter)
+    const pt = PRINT_TEXT.blow, both = (i) => `${pt.zh[i]} ${pt.en[i]}`;
+    const [hd, ft] = headerLang === "zh" ? pt.zh : headerLang === "en" ? pt.en : [both(0), both(1)];
+    ws.headerFooter = { oddHeader: `&C${hd}`, oddFooter: `&C${ft}` };
+  }
+
   // ---- column widths, page setup and view: from the original workbook ----
   for (let i = 0; i < n; i++) ws.getColumn(i + 1).width = SP.widths[i] || 9;
+  // blown-film sheet: the original hides the empty "原膜品规 / Grade" column and the "重量 / Weight" column (not used on the floor).
+  // The weight column is only hidden while it holds no data, so nothing recorded is ever hidden.
+  if (st.key === "blow") {
+    st.layout.forEach((it, i) => {
+      const used = it.t === "line" && list.some((e) => e.lines.some((ln) => hasVal(ln[it.k])));
+      if (it.t === "blank" || (it.k === "weight" && !used)) ws.getColumn(i + 1).hidden = true;
+    });
+  }
   ws.properties.defaultRowHeight = SP.defH;
   ws.views = [{ zoomScale: SP.zoom, zoomScaleNormal: SP.zoom }];   // no frozen panes in the original
   ws.pageSetup = { orientation: "landscape", paperSize: 9, scale: SP.scale };

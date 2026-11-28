@@ -5,7 +5,7 @@ import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import DeliverySheet from "../components/DeliverySheet";
 
-// Same page size / table position & width as the original PDF (334.463 x 842.01 pt)
+// Same page width / table position & width as the original PDF (334.463 pt wide); the page is only as tall as the content
 export async function exportPdf(d, { lang = "en", buyer } = {}) {
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff";
@@ -15,8 +15,12 @@ export async function exportPdf(d, { lang = "en", buyer } = {}) {
   await document.fonts?.ready;
   const canvas = await html2canvas(host, { scale: 3, backgroundColor: "#fff" });
   root.unmount(); host.remove();
-  const pdf = new jsPDF({ unit: "pt", format: [334.463, 842.01] });
-  const w = 232, h = (canvas.height / canvas.width) * w;
-  pdf.addImage(canvas.toDataURL("image/png"), "PNG", 51, 54, w, h);
+  // page height follows the content: same width, same table position / width as before, equal margin above and below
+  const w = 232, h = (canvas.height / canvas.width) * w, M = 54;
+  const PW = 334.463, PH = Math.ceil(h + M * 2);
+  // jsPDF swaps width and height when "portrait" is asked for a page that is wider than tall (a short delivery) and the table was cut off,
+  // so the orientation follows the shape and the width always stays PW
+  const pdf = new jsPDF({ unit: "pt", format: [PW, PH], orientation: PH > PW ? "portrait" : "landscape", compress: true });
+  pdf.addImage(canvas.toDataURL("image/png"), "PNG", 51, M, w, h);
   pdf.save(`${d.orderNo || "delivery"}.pdf`);
 }

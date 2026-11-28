@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Download, Upload, Trash2, FileSpreadsheet, ClipboardList, Wind, Printer, Paintbrush, ChevronRight, X } from "lucide-react";
+import { Plus, Download, Upload, Trash2, FileSpreadsheet, FileText, ClipboardList, Wind, Printer, Paintbrush, ChevronRight, X } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { PageLoader } from "./Spinner";
@@ -15,6 +15,7 @@ import { saveCustomer } from "../lib/api";
 import { buildCustomerOptions, makeCreateCustomer } from "../lib/customers";
 import { STAGES, STAGE_KEYS, emptyEntry, summarize, presetRange, inRange, todayIso, fmtN, fill, hasVal } from "../lib/production";
 import { exportProduction } from "../lib/productionExcel";
+import { exportProductionPdf } from "../lib/productionPdf";
 import { dateText } from "../lib/utils";
 
 const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
@@ -118,6 +119,11 @@ export default function ProductionPage({ role, customers, onCustomersChanged }) 
     catch { error(t("exportError")); }
   };
 
+  const dayPdf = async (e) => {
+    try { await exportProductionPdf({ entries, stages: [e.stage], from: e.date, to: e.date, repeatDate: false, summary: false, headerLang: lang === "zh" ? "zh" : "en", customers }); success(t("downloaded")); }
+    catch { error(t("exportError")); }
+  };
+
   const btn = "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition sm:px-4 sm:py-2.5";
   return (
     <div className="space-y-5">
@@ -185,6 +191,7 @@ export default function ProductionPage({ role, customers, onCustomersChanged }) 
                       </div>
                       <div className="flex shrink-0 items-center" onClick={(ev) => ev.stopPropagation()}>
                         <button title={t("p_excelDay")} onClick={() => dayExcel(e)} className="rounded-lg p-2.5 text-slate-400 active:bg-slate-100"><FileSpreadsheet size={18} /></button>
+                        <button title={t("p_pdfDay")} onClick={() => dayPdf(e)} className="rounded-lg p-2.5 text-slate-400 active:bg-slate-100"><FileText size={18} /></button>
                         {canDelete && <button title={t("delete")} onClick={() => remove(e)} className="rounded-lg p-2.5 text-slate-400 active:bg-red-50"><Trash2 size={18} /></button>}
                       </div>
                       <ChevronRight size={18} className="shrink-0 text-slate-300 rtl:rotate-180" />
@@ -196,7 +203,7 @@ export default function ProductionPage({ role, customers, onCustomersChanged }) 
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500">
                   <tr>{canDelete && <th className="w-10 px-3 py-2.5"><input type="checkbox" className="h-4 w-4 cursor-pointer accent-sky-600" checked={allTicked} onChange={toggleAll} title={t("p_selectList")} aria-label={t("p_selectList")} /></th>}<th className="px-4 py-2.5 text-start">{t("p_date")}</th><th className="px-2 py-2.5 text-end">{t("p_rows")}</th>
-                    <th className="px-2 py-2.5 text-end">{t(st.stats[1][0])}</th><th className="px-2 py-2.5 text-end">{t(st.stats[2][0])}</th><th className="w-24 px-3 py-2.5" /></tr>
+                    <th className="px-2 py-2.5 text-end">{t(st.stats[1][0])}</th><th className="px-2 py-2.5 text-end">{t(st.stats[2][0])}</th><th className="w-28 px-3 py-2.5" /></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {rows.map(({ entry: e, shown }) => {
@@ -210,6 +217,7 @@ export default function ProductionPage({ role, customers, onCustomersChanged }) 
                         <td className="px-2 py-3 text-end tabular-nums">{fmtN(st.stats[2][1](s))}</td>
                         <td className="px-3 py-2"><div className="flex justify-end gap-0.5" onClick={(ev) => ev.stopPropagation()}>
                           <button title={t("p_excelDay")} onClick={() => dayExcel(e)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-sky-600"><FileSpreadsheet size={17} /></button>
+                          <button title={t("p_pdfDay")} onClick={() => dayPdf(e)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-600"><FileText size={17} /></button>
                           {canDelete && <button title={t("delete")} onClick={() => remove(e)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={17} /></button>}
                         </div></td>
                       </tr>

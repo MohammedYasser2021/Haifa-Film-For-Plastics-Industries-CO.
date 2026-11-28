@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { Download, Check } from "lucide-react";
+import { Download, Check, FileText } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { Spinner } from "./Spinner";
 import ProdRange from "./ProdRange";
 import { STAGES, STAGE_KEYS, fill } from "../lib/production";
 import { pickEntries, exportProduction } from "../lib/productionExcel";
+import { exportProductionPdf } from "../lib/productionPdf";
 
 const TONE = { sky: "border-sky-500 bg-sky-50 text-sky-700", amber: "border-amber-500 bg-amber-50 text-amber-700", emerald: "border-emerald-500 bg-emerald-50 text-emerald-700" };
 
@@ -19,6 +20,7 @@ export default function ProductionExport({ entries, customers = [], initialStage
   const [repeatDate, setRepeatDate] = useState(false);
   const [headerLang, setHeaderLang] = useState(lang === "zh" ? "zh" : "en");   // the file follows the language of the screen (can be changed here)
   const [busy, setBusy] = useState(false);
+  const [busyPdf, setBusyPdf] = useState(false);
 
   const picked = useMemo(() => pickEntries(entries, { stages, from: range.from, to: range.to }), [entries, stages, range]);
   const days = new Set(picked.map((e) => e.date)).size;
@@ -30,6 +32,12 @@ export default function ProductionExport({ entries, customers = [], initialStage
     try { await exportProduction({ entries, stages, from: range.from, to: range.to, repeatDate, summary, headerLang, customers }); success(t("downloaded")); onDone(); }
     catch { error(t("exportError")); }
     setBusy(false);
+  };
+  const goPdf = async () => {
+    setBusyPdf(true);
+    try { await exportProductionPdf({ entries, stages, from: range.from, to: range.to, repeatDate, summary, headerLang, customers }); success(t("downloaded")); onDone(); }
+    catch { error(t("exportError")); }
+    setBusyPdf(false);
   };
   const check = "flex cursor-pointer items-center gap-2 text-sm text-slate-700";
 
@@ -63,7 +71,10 @@ export default function ProductionExport({ entries, customers = [], initialStage
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <p className="text-sm text-slate-600">{picked.length ? fill(t("p_exportCount"), days, rows) : t("p_exportNone")}</p>
-        <button type="button" disabled={!picked.length || busy} onClick={go} className="flex items-center gap-2 rounded-xl bg-sky-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50">{busy ? <Spinner size={16} /> : <Download size={16} />}{t("p_download")}</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!picked.length || busy || busyPdf} onClick={goPdf} className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50">{busyPdf ? <Spinner size={16} /> : <FileText size={16} />}{t("p_downloadPdf")}</button>
+          <button type="button" disabled={!picked.length || busy || busyPdf} onClick={go} className="flex items-center gap-2 rounded-xl bg-sky-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50">{busy ? <Spinner size={16} /> : <Download size={16} />}{t("p_download")}</button>
+        </div>
       </div>
     </div>
   );

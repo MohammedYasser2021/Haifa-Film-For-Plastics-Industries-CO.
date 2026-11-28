@@ -5,6 +5,8 @@ import { useFeedback } from "./Feedback";
 import { STAGES, cleanEntry, autoVal, summarize, hasVal, uid, fmtN, fill } from "../lib/production";
 import { linesToBatches, batchesToLines, validateBatches } from "../lib/coating";
 import CustomerSelect from "./CustomerSelect";
+import SearchSelect from "./SearchSelect";
+import { RAW_FILM_TYPES, OUTPUT_PRODUCT_TYPES, typeOptions } from "../lib/productTypes";
 import CoatingBatches from "./CoatingBatches";
 
 const inp = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -38,6 +40,7 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
   const [paste, setPaste] = useState(null);   // null = closed, string = open
 
   const label = (x) => (lang === "zh" ? x.zh : x.en);
+  const rawOpts = typeOptions(RAW_FILM_TYPES, lang), outOpts = typeOptions(OUTPUT_PRODUCT_TYPES, lang);
   const up = (k, v) => setD((p) => ({ ...p, [k]: v }));
   const upMat = (k, v) => setD((p) => ({ ...p, mats: { ...p.mats, [k]: v } }));
   const upLine = (id, k, v) => setD((p) => ({ ...p, lines: p.lines.map((l) => (l._id === id ? { ...l, [k]: v } : l)) }));
@@ -80,6 +83,12 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
         <CustomerSelect value={ln[f.k] ?? ""} onChange={(v) => upLine(ln._id, f.k, v)} suggest={suggest} />
       </div>
     );
+    if (f.kind === "cat") return (
+      <div key={f.k} className={`min-w-0 ${SPAN.cat}`}>
+        <span className={lab}>{label(f)}</span>
+        <SearchSelect compact value={ln[f.k] ?? ""} onChange={(v) => upLine(ln._id, f.k, v)} options={f.k === "outType" ? outOpts : rawOpts} showUnknown clearLabel={t("p_clearValue")} placeholder={t("p_choose")} />
+      </div>
+    );
     return (
       <label key={f.k} className={`block min-w-0 ${SPAN[f.kind] || SPAN.text}`}>
         <span className={lab}>{label(f)}</span>
@@ -95,7 +104,6 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
   return (
     <>
       <div className="min-h-0 flex-1 space-y-4 overflow-auto bg-slate-50 p-3 sm:space-y-5 sm:p-6">
-        <datalist id="prod-cats">{suggest.cats.map((v) => <option key={v} value={v} />)}</datalist>
         <datalist id="prod-specs">{suggest.specs.map((v) => <option key={v} value={v} />)}</datalist>
 
         <div className={secCard}>
