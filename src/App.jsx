@@ -23,10 +23,12 @@ import UsersManager from "./components/UsersManager";
 import BackupPage from "./components/BackupPage";
 import ImportPage from "./components/ImportPage";
 import ProductionPage from "./components/ProductionPage";
+import FilesPage from "./components/FilesPage";
+import { countNewFiles } from "./lib/filesApi";
 import Modal from "./components/Modal";
 import PageBanner from "./components/SectionArt";
 
-const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"], import: ["navImport", "importSub"] };
+const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], files: ["navFiles", "filesSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"], import: ["navImport", "importSub"] };
 const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 export default function App() {
@@ -43,6 +45,9 @@ export default function App() {
   const [pg, setPg] = useState(1);
   const [size, setSize] = useState(25);
   const [modal, setModal] = useState(null); // {type:"view"|"form", delivery}
+  const [newFiles, setNewFiles] = useState(0);
+  const refreshFiles = useCallback(() => { if (["owner", "admin", "editor"].includes(role)) countNewFiles().then(setNewFiles); }, [role]);
+  useEffect(() => { refreshFiles(); window.addEventListener("focus", refreshFiles); const id = setInterval(refreshFiles, 60000); return () => { window.removeEventListener("focus", refreshFiles); clearInterval(id); }; }, [refreshFiles]);
   const [selected, setSelected] = useState(() => new Set());   // ids ticked in the list (admins / owner)
 
   const reload = useCallback(async () => {
@@ -101,12 +106,12 @@ export default function App() {
   const doPdf = download(exportPdf);
 
   // a page the role may not open falls back to deliveries
-  const allowed = ["users", "backup"].includes(page) ? role === "owner" : page === "import" ? ["owner", "admin"].includes(role) : page === "production" ? ["owner", "admin", "editor"].includes(role) : true;
+  const allowed = ["users", "backup"].includes(page) ? role === "owner" : page === "import" ? ["owner", "admin"].includes(role) : ["production", "files"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
   const current = allowed ? page : "deliveries";
   const [title, sub] = TITLES[current];
 
   return (
-    <AppShell page={current} onPage={setPage} role={role} email={email} onSignOut={signOut}>
+    <AppShell page={current} onPage={setPage} role={role} email={email} onSignOut={signOut} badges={{ files: newFiles }}>
       {/* page banner: title + the animated scene of the section (production and reports draw their own, because the scene follows the tab) */}
       {!["production", "reports"].includes(current) && (
         <PageBanner art={current} title={t(title)} sub={t(sub)} actionsClass="hidden lg:flex">
@@ -155,6 +160,7 @@ export default function App() {
       {!loading && current === "customers" && <div className={card}><CustomersManager customers={customers} list={list} canDelete={canDelete} onChanged={reload} /></div>}
       {!loading && current === "import" && <ImportPage list={list} customers={customers} onSaved={reload} />}
       {current === "production" && <ProductionPage role={role} customers={customers} onCustomersChanged={reload} />}
+      {current === "files" && <FilesPage onChanged={refreshFiles} />}
       {current === "users" && <div className={card}><UsersManager /></div>}
       {current === "backup" && <BackupPage list={list} customers={customers} />}
 

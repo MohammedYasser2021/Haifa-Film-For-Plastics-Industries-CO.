@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { List, Factory, BarChart3, Building2, Users, Download, Upload, MoreHorizontal, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { FolderInput, List, Factory, BarChart3, Building2, Users, Download, Upload, MoreHorizontal, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import LanguageSwitch from "./LanguageSwitch";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { COMPANY_SHORT, COMPANY_SUB } from "../lib/utils";
+import { shortName } from "../lib/usernames";
 
 const NAV = [
   { k: "deliveries", icon: List, label: "navDeliveries" },
   { k: "production", icon: Factory, label: "navProduction", roles: ["owner", "admin", "editor"] },
+  { k: "files", icon: FolderInput, label: "navFiles", roles: ["owner", "admin", "editor"] },
   { k: "reports", icon: BarChart3, label: "reports" },
   { k: "customers", icon: Building2, label: "customers" },
   { k: "import", icon: Upload, label: "navImport", roles: ["owner", "admin"] },
@@ -16,7 +18,7 @@ const NAV = [
   { k: "backup", icon: Download, label: "backup", roles: ["owner"] },
 ];
 
-export default function AppShell({ page, onPage, role, email, onSignOut, children }) {
+export default function AppShell({ page, onPage, role, email, onSignOut, badges = {}, children }) {
   const { t, lang, setLang } = useI18n();
   const [more, setMore] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar") === "collapsed");
@@ -24,7 +26,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
 
   const items = NAV.filter((n) => !n.roles || n.roles.includes(role));
   const current = NAV.find((n) => n.k === page);
-  const initial = (email || "?")[0].toUpperCase();
+  const initial = (shortName(email) || "?")[0].toUpperCase();
   const go = (k) => { onPage(k); setMore(false); window.scrollTo({ top: 0 }); };
   const toggle = (
     <button onClick={() => setCollapsed(!collapsed)} title={collapsed ? t("expandMenu") : t("collapseMenu")} aria-label={collapsed ? t("expandMenu") : t("collapseMenu")}
@@ -54,7 +56,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
           {items.map(({ k, icon: Icon, label }) => (
             <button key={k} onClick={() => go(k)} title={t(label)}
               className={`flex w-full items-center rounded-xl py-2.5 text-sm font-medium transition ${collapsed ? "justify-center" : "gap-3 px-3"} ${page === k ? "border-s-[3px] border-amber-400 bg-sky-50 text-sky-700" : "border-s-[3px] border-transparent text-slate-600 hover:bg-slate-100"}`}>
-              <Icon size={20} />{!collapsed && t(label)}
+              <span className="relative"><Icon size={20} />{badges[k] > 0 && <span className="absolute -end-2 -top-2 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{badges[k]}</span>}</span>{!collapsed && t(label)}
             </button>
           ))}
         </nav>
@@ -63,7 +65,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
           <div className="flex flex-col items-center gap-2 border-t border-slate-100 py-4">
             <button onClick={() => setLang(lang === "en" ? "zh" : "en")} title={t("language")} className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600 hover:bg-slate-200">{lang === "en" ? "中" : "EN"}</button>
             <ThemeToggle />
-            <div title={email} className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-700">{initial}</div>
+            <div title={shortName(email)} className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-700">{initial}</div>
             <button title={t("signOut")} onClick={onSignOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><LogOut size={18} /></button>
           </div>
         ) : (
@@ -72,7 +74,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
             <ThemeToggle variant="switch" />
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-700">{initial}</div>
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-800">{email}</p><p className="text-xs text-slate-500">{t(role)}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-800">{shortName(email)}</p><p className="text-xs text-slate-500">{t(role)}</p></div>
               <button title={t("signOut")} onClick={onSignOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><LogOut size={18} /></button>
             </div>
           </div>
@@ -96,7 +98,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
         {items.slice(0, 3).map(({ k, icon: Icon, label }) => (
           <button key={k} onClick={() => go(k)} className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${page === k ? "text-sky-600" : "text-slate-500"}`}>
-            <Icon size={22} />{t(label)}
+            <span className="relative"><Icon size={22} />{badges[k] > 0 && <span className="absolute -end-2 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{badges[k]}</span>}</span>{t(label)}
           </button>
         ))}
         <button onClick={() => setMore(true)} className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${items.slice(3).some((n) => n.k === page) ? "text-sky-600" : "text-slate-500"}`}>
@@ -110,7 +112,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, childre
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
             <div className="mb-2 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-semibold text-sky-700">{initial}</div>
-              <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-800">{email}</p><p className="text-xs text-slate-500">{t(role)}</p></div>
+              <div className="min-w-0"><p className="truncate text-sm font-medium text-slate-800">{shortName(email)}</p><p className="text-xs text-slate-500">{t(role)}</p></div>
             </div>
             {items.slice(3).map(({ k, icon: Icon, label }) => (
               <button key={k} onClick={() => go(k)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-start text-base font-medium text-slate-700 active:bg-slate-100"><Icon size={20} className="text-slate-500" />{t(label)}</button>

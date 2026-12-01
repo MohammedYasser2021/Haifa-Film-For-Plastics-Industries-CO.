@@ -43,8 +43,8 @@ export default function Login() {
             <img src={logo} alt="Haifa Film" className="h-32 w-auto object-contain sm:h-36" />
             <div className="text-center"><h1 className="text-xl font-bold text-slate-900">{COMPANY_SHORT}</h1><p className="text-xs text-slate-500">{COMPANY_SUB}</p></div>
           </div>
-          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">{t("email")}</span>
-            <input type="email" required autoFocus className={inp} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">{t("usernameLabel")}</span>
+            <input type="text" required autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" className={inp} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="block"><span className="mb-1 block text-xs font-medium text-slate-500">{t("password")}</span>
             <input type="password" required className={inp} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           {error && <p className="text-sm text-red-600">{t("loginError")}</p>}

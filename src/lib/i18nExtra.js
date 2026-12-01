@@ -1,5 +1,10 @@
 export const extra = {
   en: {
+    navFiles: "Files", filesSub: "Upload delivery notes and other files for the office. Add a note so we know what it is.",
+    usernameLabel: "Username", dropHere: "Tap or drop files here", images: "Images", upload: "Upload", open: "Open",
+    fileNotePh: "Note (e.g. delivery note for customer X, 3 rolls...)", statusNew: "New", statusDone: "Done", markDone: "Mark as done", reopen: "Reopen",
+    noFiles: "No files here.", uploadedN: "Files uploaded", fileBadType: "only PDF, Excel or image files", fileTooBig: "file too big",
+    deleteFileTitle: "Delete this file?", kind_delivery: "Delivery note", kind_production: "Production", kind_other: "Other",
     guestTag: "Plastic film, engineered with precision",
     guestC1T: "Modern production lines", guestC1D: "Automated lines turning raw material into consistent, high-quality film.",
     guestC2T: "Film rolls made to order", guestC2D: "Colors, printing, thickness and width tailored to every customer.",
@@ -30,6 +35,11 @@ export const extra = {
     unpricedN: "{0} deliveries have no price (counted as 0).",
   },
   zh: {
+    navFiles: "文件", filesSub: "上传发货单等文件给办公室，请写备注说明内容。",
+    usernameLabel: "用户名", dropHere: "点击或拖拽文件到这里", images: "图片", upload: "上传", open: "打开",
+    fileNotePh: "备注（例如：客户X的发货单，3卷……）", statusNew: "待处理", statusDone: "已处理", markDone: "标记为已处理", reopen: "重新打开",
+    noFiles: "暂无文件。", uploadedN: "已上传文件", fileBadType: "仅支持 PDF、Excel 或图片", fileTooBig: "文件太大",
+    deleteFileTitle: "删除此文件？", kind_delivery: "发货单", kind_production: "生产", kind_other: "其他",
     guestTag: "精工制造的塑料薄膜",
     guestC1T: "现代化生产线", guestC1D: "自动化生产线，稳定产出高品质薄膜。",
     guestC2T: "按需定制薄膜卷", guestC2D: "颜色、印刷、厚度和宽度均可按客户需求定制。",

@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { Spinner } from "./Spinner";
+import { toEmail, shortName } from "../lib/usernames";
 
 async function call(action, payload = {}) {
   const { data: { user }, error: authError } =
@@ -61,14 +62,14 @@ export default function UsersManager() {
     e.preventDefault(); setBusy(true); setErr("");
     try {
       if (form.id) await call("update", { id: form.id, role: form.role, full_name: form.full_name, password: form.password || undefined });
-      else await call("create", { email: form.email.trim(), full_name: form.full_name, role: form.role, password: form.password });
+      else await call("create", { email: toEmail(form.email), full_name: form.full_name, role: form.role, password: form.password });
       success(form.id ? t("userUpdated") : t("userCreated"));
       setForm(null); await load();
     } catch (e2) { toastError(e2.message); }
     setBusy(false);
   };
   const remove = async (u) => {
-    const ok = await confirm({ title: t("deleteUserTitle"), message: u.email, confirmText: t("yesDelete"), danger: true });
+    const ok = await confirm({ title: t("deleteUserTitle"), message: shortName(u.email), confirmText: t("yesDelete"), danger: true });
     if (!ok) return;
     try { await call("delete", { id: u.id }); await load(); success(t("userDeleted")); } catch (e) { toastError(e.message); }
   };
@@ -92,7 +93,7 @@ export default function UsersManager() {
       {form && (
         <form onSubmit={submit} className="grid gap-3 rounded-xl border border-sky-100 bg-sky-50/40 p-4 sm:grid-cols-2">
           <h3 className="text-sm font-semibold text-slate-800 sm:col-span-2">{form.id ? t("editUser") : t("addUser")}</h3>
-          <label className="block text-xs font-medium text-slate-500">{t("email")}<input type="email" required disabled={!!form.id} className={`${inp} mt-1`} value={form.email} onChange={set("email")} /></label>
+          <label className="block text-xs font-medium text-slate-500">{t("usernameLabel")}<input type="text" required disabled={!!form.id} pattern="[A-Za-z0-9._@\-]+" title="a-z 0-9 . _ -" autoCapitalize="none" autoComplete="off" className={`${inp} mt-1`} value={form.email} onChange={set("email")} /></label>
           <label className="block text-xs font-medium text-slate-500">{t("fullName")}<input className={`${inp} mt-1`} value={form.full_name} onChange={set("full_name")} /></label>
           <label className="block text-xs font-medium text-slate-500">{t("role")}
             <select className={`${inp} mt-1`} value={form.role} onChange={set("role")}>{ROLES.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></label>
@@ -115,19 +116,19 @@ export default function UsersManager() {
       <div className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-            <tr>{["fullName", "email", "role", "lastLogin", "actions"].map((k) => <th key={k} className={`px-4 py-3 text-start font-semibold ${k === "lastLogin" ? "hidden sm:table-cell" : ""}`}>{t(k)}</th>)}</tr>
+            <tr>{["fullName", "usernameLabel", "role", "lastLogin", "actions"].map((k) => <th key={k} className={`px-4 py-3 text-start font-semibold ${k === "lastLogin" ? "hidden sm:table-cell" : ""}`}>{t(k)}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading && <tr><td colSpan={5} className="py-10 text-center"><Spinner size={30} className="mx-auto text-sky-600" /></td></tr>}
             {users.map((u) => (
               <tr key={u.id} className="hover:bg-slate-50/70">
                 <td className="px-4 py-3 font-medium text-slate-900">{u.full_name || "—"}</td>
-                <td className="px-4 py-3 text-slate-600">{u.email}</td>
+                <td className="px-4 py-3 text-slate-600">{shortName(u.email)}</td>
                 <td className="px-4 py-3"><span className={`rounded-md px-2 py-1 text-xs font-medium ${badge[u.role]}`}>{t(u.role)}</span></td>
                 <td className="hidden px-4 py-3 text-slate-500 sm:table-cell">{u.last_sign_in_at ? u.last_sign_in_at.slice(0, 10) : t("never")}</td>
                 <td className="whitespace-nowrap px-2 py-1">
                   {u.role !== "owner" && <>
-                    <button title={t("edit")} onClick={() => setForm({ id: u.id, email: u.email, full_name: u.full_name, role: u.role, password: "" })} className="rounded-lg p-2 text-slate-500 hover:bg-amber-50 hover:text-amber-600"><Pencil size={18} /></button>
+                    <button title={t("edit")} onClick={() => setForm({ id: u.id, email: shortName(u.email), full_name: u.full_name, role: u.role, password: "" })} className="rounded-lg p-2 text-slate-500 hover:bg-amber-50 hover:text-amber-600"><Pencil size={18} /></button>
                     <button title={t("delete")} onClick={() => remove(u)} className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 size={18} /></button>
                   </>}
                 </td>

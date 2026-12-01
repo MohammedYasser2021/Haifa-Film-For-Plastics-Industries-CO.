@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { toEmail } from "./usernames";
 
 const Ctx = createContext();
 export const useAuth = () => useContext(Ctx);
@@ -25,7 +26,7 @@ export function AuthProvider({ children }) {
       });
   }, [session?.user?.id]);
 
-  const signIn = (email, password) => supabase.auth.signInWithPassword({ email, password });
+  const signIn = (email, password) => supabase.auth.signInWithPassword({ email: toEmail(email), password });
   const signOut = () => supabase.auth.signOut();
   return <Ctx.Provider value={{ session, role, roleError, email: session?.user?.email, signIn, signOut }}>{children}</Ctx.Provider>;
 }
