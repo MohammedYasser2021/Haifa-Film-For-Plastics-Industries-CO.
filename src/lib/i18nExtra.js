@@ -25,6 +25,9 @@ export const extra = {
     deleteAllTitle: "Delete ALL deliveries", deleteAllMsg: "{0} deliveries in the current list will be deleted.", deleteAllAgainTitle: "Are you absolutely sure?", deleteAllAgainMsg: "{0} deliveries will be deleted for good. Use Backup first if you may need them.",
     deletedN: "Deleted", deleteFailedN: "Could not delete",
     theme: "Appearance", lightMode: "Light", darkMode: "Dark",
+    thisMonth: "This month", lastMonth: "Last month", thisYear: "This year", allTime: "All time", allMonthsFull: "All months",
+    moreFilters: "More filters", summaryFor: "Summary for", shipValue: "Shipment value", sqmShipped: "Square meters shipped",
+    unpricedN: "{0} deliveries have no price (counted as 0).",
   },
   zh: {
     guestTag: "精工制造的塑料薄膜",
@@ -52,5 +55,8 @@ export const extra = {
     deleteAllTitle: "删除全部发货单", deleteAllMsg: "当前列表中的 {0} 张发货单将被删除。", deleteAllAgainTitle: "您确定吗？", deleteAllAgainMsg: "{0} 张发货单将被永久删除。如可能需要，请先备份。",
     deletedN: "已删除", deleteFailedN: "删除失败",
     theme: "外观", lightMode: "浅色", darkMode: "深色",
+    thisMonth: "本月", lastMonth: "上月", thisYear: "今年", allTime: "全部时间", allMonthsFull: "全部月份",
+    moreFilters: "更多筛选", summaryFor: "统计范围：", shipValue: "发货金额", sqmShipped: "发货平方数",
+    unpricedN: "有 {0} 张发货单未填单价（按 0 计）。",
   },
 };

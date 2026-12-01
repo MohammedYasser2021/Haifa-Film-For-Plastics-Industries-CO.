@@ -29,6 +29,41 @@ const C = {
 // zh = the original texts, en = their translation.   Other stages: not set here (unchanged).
 const PRINT_TEXT = {
   blow: { zh: ["吹膜投产表", "确认人（签字）："], en: ["Blown Film Production Sheet", "Confirmed by (signature):"] },
+  print: { zh: ["印刷投产表", "确认人（签字）"], en: ["Printing Production Sheet", "Confirmed by (signature)"] },   // 印刷投产: header 印刷投产表, footer 确认人（签字） (no colon in the original)
+};
+// Drop-down lists of the printing sheet (data validation of G3:G185 and K3:K185 in 印刷投产).  Chinese = the original lists; English = the same entries.
+const PRINT_LISTS = {
+  rawType: { zh: ["透明膜原膜", "蓝膜原膜", "填充蓝膜原膜", "绿膜原膜", "印字膜原膜", "黑白膜原膜", "乳白膜原膜", "PVC原膜"],
+             en: ["Clear White", "Blue", "Filled Blue", "Green", "Logo", "B & W", "Milky White", "PVC"] },
+  outType: { zh: ["透明印字膜", "绿膜印字膜", "乳白印字膜", "黑白印字膜", "PVC印字膜", "透明膜电晕", "蓝膜印字膜"],
+             en: ["Clear White Logo", "Green Logo", "Milky White Logo", "B & W Logo", "PVC Logo", "Clear White Corona", "Blue Logo"] },
+};
+
+// ONE look for all three sheets (printing / coating / blowing) = the coating sheet's sizes:  1st heading row 13 pt, 2nd heading row 12 pt, body 11.2 pt, zoom 85 %
+const FS = { head1: 13, head2: 12, body: 11.2 };
+const ZOOM = 85;
+const LH = 1.32;   // line height = font size x LH (pt)
+
+// number of lines a text takes in a wrapped cell (column width in Excel units).  Latin char ~0.95 unit @10pt, Chinese char ~1.9 unit @10pt.
+const CJK = "\\u2e80-\\u9fff\\uff00-\\uffef\\u3000-\\u303f";
+const CJK_RE = new RegExp(`[${CJK}]`);
+const TOKEN_RE = new RegExp(`[${CJK}]|[^\\s${CJK}]+|\\s+`, "g");
+const charW = (ch, fs) => (CJK_RE.test(ch) ? 1.9 : 0.95) * fs / 10;
+const textLines = (text, width, fs) => {
+  const cap = Math.max(3, (width || 9) - 1);
+  let total = 0;
+  String(text ?? "").split("\n").forEach((part) => {
+    let lines = 1, cur = 0;
+    (part.match(TOKEN_RE) || []).forEach((t) => {
+      const w = [...t].reduce((x, ch) => x + charW(ch, fs), 0);
+      if (/^\s+$/.test(t)) { cur += w; return; }
+      if (cur + w <= cap) { cur += w; return; }
+      if (cur > 0) { lines++; cur = 0; }                       // move the word to the next line
+      if (w > cap) { lines += Math.ceil(w / cap) - 1; cur = w % cap; } else cur = w;   // a word longer than the column is cut by Excel
+    });
+    total += lines;
+  });
+  return total;
 };
 
 const TOTAL_MARK = "合计 Total";   // first cell of the totals row; the importer skips such a row
@@ -59,11 +94,11 @@ export function buildWorkbook({ entries, stages, from, to, repeatDate = false, s
 
 // ExcelJS style objects built from the spec taken out of the original workbook (lib/sheetStyles.js)
 const bdr = (x) => (x ? { style: x, color: { argb: "FF000000" } } : undefined);
-const applyStyle = (cell, s, { latin = false } = {}) => {
-  cell.font = { name: s.fn, size: s.fs, bold: s.fb, ...(s.fc ? { color: { argb: s.fc } } : {}) };
+const applyStyle = (cell, s, { fs, wrap } = {}) => {
+  cell.font = { name: s.fn, size: fs ?? s.fs, bold: s.fb, ...(s.fc ? { color: { argb: s.fc } } : {}) };
   cell.fill = s.fill ? FILL(s.fill) : { type: "pattern", pattern: "none" };
   cell.border = { left: bdr(s.bd[0]), right: bdr(s.bd[1]), top: bdr(s.bd[2]), bottom: bdr(s.bd[3]) };
-  cell.alignment = { horizontal: "center", vertical: "middle", wrapText: s.wrap };
+  cell.alignment = { horizontal: "center", vertical: "middle", wrapText: wrap ?? s.wrap };
   if (s.nf && s.nf !== "General") cell.numFmt = s.nf;
 };
 
@@ -73,6 +108,19 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
   const sheetName = headerLang === "zh" ? SP.sheetZh : SP.sheetEn;   // "Blown Film Production" / "Printing Production" / "Coating Production"
   const ws = wb.addWorksheet(sheetName);
   const n = st.layout.length;
+  // Bigger (unified) font + English / bilingual text are wider than the original Chinese 10 pt sheet: printing sheet columns get more room so nothing is cut
+  const enTxt = headerLang !== "zh";
+  const W = SP.widths.map((w, i) => {
+    if (st.key !== "print") return w;
+    const it = st.layout[i];
+    if (i === 0) return Math.max(w, 9);
+    if (it.t === "mat") return Math.max(w, enTxt ? 13.5 : 11);
+    if (it.k === "rawType" || it.k === "outType") return Math.max(w, enTxt ? 26 : 17);
+    if (it.k === "rawSpec") return Math.max(w, enTxt ? 24 : 20);        // Specifications (Width x Thickness x Roll Length) / Raw Film Specifications
+    if (it.k === "outSpec") return Math.max(w, enTxt ? 26 : 22);     // Output Product Specifications
+    if (it.k === "waste") return Math.max(w, enTxt ? 26 : 24);
+    return w;
+  });
   const inGroup = (i) => st.groups.find((g) => i >= g.from && i <= g.to);
 
   // ---- two header rows: every cell takes its style from the original sheet; zh texts are the original texts ----
@@ -91,12 +139,18 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
       top.value = txt(o1, headText(it, headerLang));
     }
   });
-  for (let c = 0; c < n; c++) { applyStyle(ws.getCell(1, c + 1), SP.head[0][c]); applyStyle(ws.getCell(2, c + 1), SP.head[1][c]); }
+  for (let c = 0; c < n; c++) { applyStyle(ws.getCell(1, c + 1), SP.head[0][c], { fs: FS.head1 }); applyStyle(ws.getCell(2, c + 1), SP.head[1][c], { fs: FS.head2 }); }
   st.layout.forEach((it, i) => { if (!inGroup(i)) ws.mergeCells(1, i + 1, 2, i + 1); });
   st.groups.forEach((g) => ws.mergeCells(1, g.from + 1, 1, g.to + 1));
-  ws.getRow(1).height = headerLang === "both" ? 36 : SP.headH[0];
-  // the English headings are longer than the Chinese ones (e.g. "Black Masterbatch (KG)" = 3 lines in an 8.5-wide column): taller 2nd heading row, so no text is cut
-  ws.getRow(2).height = headerLang === "both" ? 52 : headerLang === "en" && st.key === "blow" ? Math.max(SP.headH[1], 44) : SP.headH[1];
+  // heading heights: enough lines for the longest wrapped heading at the unified font (English / bilingual headings are longer than the Chinese ones)
+  const h1 = headerLang === "both" ? 40 : Math.max(SP.headH[0], 26);
+  ws.getRow(1).height = h1;
+  let need2 = Math.max(SP.headH[1], headerLang === "both" ? 52 : 0);
+  st.layout.forEach((it, i) => {
+    if (inGroup(i)) need2 = Math.max(need2, textLines(ws.getCell(2, i + 1).value, W[i], FS.head2) * FS.head2 * LH + 6);
+    else need2 = Math.max(need2, textLines(ws.getCell(1, i + 1).value, W[i], FS.head1) * FS.head1 * LH + 6 - h1);   // merged over both rows
+  });
+  ws.getRow(2).height = need2;
 
   // ---- data rows: one block of rows per day; date / materials / signer only on first row of the day ----
   let row = 3;
@@ -105,6 +159,7 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     for (let j = 0; j < count; j++) {
       const ln = e.lines[j] || {};
       const isFirst = j === 0;
+      let need = 1;
       st.layout.forEach((it, i) => {
         const cell = ws.getCell(row, i + 1);
         let v = null;
@@ -115,13 +170,14 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
         } else if (it.t === "signer") {
           if (isFirst && e.signer) v = e.signer;
         } else if (it.t === "line") {
-          const kind = it.k === "waste" || it.k === "note" ? "note" : st.lines.find((f) => f.k === it.k)?.kind;
+          const kind = it.k === "waste" || it.k === "note" ? "note" : st.key === "print" && it.k === "rawType" ? "rawcat" : st.lines.find((f) => f.k === it.k)?.kind;
           v = hasVal(ln[it.k]) ? tr(kind, ln[it.k]) : null;   // film types / customers / notes follow the language of the headings
         }
         cell.value = v;   // blank columns intentionally left empty
-        applyStyle(cell, SP.body[i]);
+        applyStyle(cell, SP.body[i], { fs: FS.body, wrap: true });   // wrap: long text goes to a 2nd line inside the cell instead of running into the next cell / out of the table
+        if (v != null && typeof v !== "number") need = Math.max(need, textLines(v, W[i], FS.body));
       });
-      ws.getRow(row).height = SP.rowH;
+      ws.getRow(row).height = Math.max(SP.rowH, Math.ceil(need * FS.body * LH + 5));
       row++;
     }
   });
@@ -133,10 +189,10 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     const tr = row;
     st.layout.forEach((it, i) => {
       const cell = ws.getCell(tr, i + 1);
-      cell.font = { name: "宋体", bold: true, size: SP.body[i].fs };
+      cell.font = { name: "宋体", bold: true, size: FS.body };
       cell.fill = FILL(C.total);
       cell.border = BORDER;
-      cell.alignment = { horizontal: "center", vertical: "middle" };
+      cell.alignment = { horizontal: "center", vertical: "middle", wrapText: i === 0 };   // "合计 Total" must fit the narrow date column
       const isNumericMat = it.t === "mat" && !st.mats.find((m) => m.k === it.k)?.text;
       const isNumericLine = it.t === "line" && st.lines.find((f) => f.k === it.k)?.kind === "num";
       if (i === 0) cell.value = TOTAL_MARK;
@@ -149,7 +205,7 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
         cell.value = { formula: `SUM(${col}${first}:${col}${last})`, result };
       }
     });
-    ws.getRow(tr).height = 24;
+    ws.getRow(tr).height = 34;
   }
 
   // ---- blown-film sheet: closed medium outer frame (the original has it round the top of the table), filter A2:O<last row>, page header / footer ----
@@ -168,8 +224,25 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     ws.headerFooter = { oddHeader: `&C${hd}`, oddFooter: `&C${ft}` };
   }
 
+  // ---- printing sheet (印刷投产): page header / footer, drop-downs of the two film columns, print area, headings repeated on every printed page ----
+  if (st.key === "print") {
+    const pt = PRINT_TEXT.print, both = (i) => `${pt.zh[i]} ${pt.en[i]}`;
+    const [hd, ft] = headerLang === "zh" ? pt.zh : headerLang === "en" ? pt.en : [both(0), both(1)];
+    ws.headerFooter = { oddHeader: `&C${hd}`, oddFooter: `&C${ft}` };
+    const lastAll = Math.max(totals && list.length ? row : row - 1, 185);   // like the original: the lists cover the rows below the data too
+    if (headerLang !== "both") {
+      st.layout.forEach((it, i) => {
+        const items = it.t === "line" ? PRINT_LISTS[it.k]?.[headerLang] : null;
+        if (!items) return;
+        const col = ws.getColumn(i + 1).letter;
+        ws.dataValidations.add(`${col}3:${col}${lastAll}`, { type: "list", allowBlank: true, showErrorMessage: false, formulae: [`"${items.join(",")}"`] });   // a list to pick from - other texts stay allowed
+      });
+    }
+    ws.pageSetup.printTitlesRow = "1:2";
+  }
+
   // ---- column widths, page setup and view: from the original workbook ----
-  for (let i = 0; i < n; i++) ws.getColumn(i + 1).width = SP.widths[i] || 9;
+  for (let i = 0; i < n; i++) ws.getColumn(i + 1).width = W[i] || 9;
   // blown-film sheet: the original hides the empty "原膜品规 / Grade" column and the "重量 / Weight" column (not used on the floor).
   // The weight column is only hidden while it holds no data, so nothing recorded is ever hidden.
   if (st.key === "blow") {
@@ -179,8 +252,8 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     });
   }
   ws.properties.defaultRowHeight = SP.defH;
-  ws.views = [{ zoomScale: SP.zoom, zoomScaleNormal: SP.zoom }];   // no frozen panes in the original
-  ws.pageSetup = { orientation: "landscape", paperSize: 9, scale: SP.scale };
+  ws.views = [{ zoomScale: ZOOM, zoomScaleNormal: ZOOM }];   // no frozen panes in the original
+  ws.pageSetup = { ...ws.pageSetup, orientation: "landscape", paperSize: 9, scale: Math.floor(SP.scale * SP.widths.reduce((a, b) => a + b, 0) / W.reduce((a, b) => a + (b || 9), 0)) };   // wider columns (English) -> smaller scale, so the sheet still fits one page width
   ws.pageSetup.margins = SP.margins;
 }
 

@@ -34,6 +34,9 @@ export function filmText(text, to, stage) {
     if (to === "zh") return `${ZH_COLOR[f.color]}${f.logo ? "印字" : ""}膜原膜`;
     return f.logo ? `${f.color} Logo` : f.color;
   }
+  // stage "printraw" = the RAW film column of the printing sheet: the head-office sheet writes it 透明膜原膜 / 乳白膜原膜 / 黑白膜原膜 / 印字膜原膜
+  // (the output column of the same sheet keeps the printed wording 透明印字膜 ...); English keeps the Logo / No Logo wording.
+  if (stage === "printraw" && to === "zh") return `${ZH_COLOR[f.color]}${f.logo ? "印字" : ""}膜原膜`;
   if (to === "zh") return `${ZH_COLOR[f.color]}${f.logo ? "印字膜" : "膜"}`;
   return `${f.color} ${f.logo ? "Logo" : "No Logo"}`;
 }
@@ -71,6 +74,7 @@ export function makeTranslator(to, customers = [], stage) {
   return (kind, v) => {
     if (typeof v !== "string") return v;
     if (kind === "cat") return filmText(v, to, stage);
+    if (kind === "rawcat") return filmText(v, to, "printraw");
     if (kind === "cust") return customerText(v, to, customers);
     if (kind === "note") return noteText(v, to);
     return v;

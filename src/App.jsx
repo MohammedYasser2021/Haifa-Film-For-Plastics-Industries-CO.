@@ -9,7 +9,7 @@ import { exportPdf } from "./lib/exportPdf";
 import { useFeedback } from "./components/Feedback";
 import { PageLoader } from "./components/Spinner";
 import AppShell from "./components/AppShell";
-import Filters, { applyFilters, emptyFilters } from "./components/Filters";
+import Filters, { applyFilters, emptyFilters, periodLabel } from "./components/Filters";
 import SortBar from "./components/SortBar";
 import Pager from "./components/Pager";
 import Stats from "./components/Stats";
@@ -30,7 +30,7 @@ const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["n
 const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 export default function App() {
-  const { t, lang } = useI18n();
+  const { t, lang, m } = useI18n();
   const { role, email, signOut } = useAuth();
   const { success, error, confirm } = useFeedback();
   const [loading, setLoading] = useState(true);
@@ -121,7 +121,7 @@ export default function App() {
       {loading && ["deliveries", "reports", "customers", "import"].includes(current) && <PageLoader />}
       {!loading && current === "deliveries" && (
         <>
-          <Stats list={filtered} />
+          <Stats list={filtered} caption={periodLabel(filters, t, m)} />
           <div className={card}>
             <Filters value={filters} onChange={setFilters} customers={customers} list={list} />
             <SortBar sort={sort} onSort={setSort} size={size} onSize={setSize} total={sorted.length} />

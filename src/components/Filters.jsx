@@ -23,50 +23,86 @@ export function applyFilters(list, f, customers = []) {
       (!f.length || num(i.length) === num(f.length))));
 }
 
-const inp = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
+const inp = "w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
 function Label({ text, children }) {
-  return <label className="block text-xs font-medium text-slate-500">{text}<div className="mt-1">{children}</div></label>;
+  return <label className="block min-w-0 text-xs font-medium text-slate-500">{text}<div className="mt-1">{children}</div></label>;
 }
-const PANEL_KEYS = ["year", "month", "from", "to", "currency", "color", "thick", "width", "length", "visc", "logo"];
+// keys that live in the "More filters" panel (year / month are always visible in the period bar)
+const PANEL_KEYS = ["from", "to", "currency", "color", "thick", "width", "length", "visc", "logo"];
+
+// text of the selected period, e.g. "Nov 2026" / "2026" / "1 Nov → 30 Nov" / "All time"
+export function periodLabel(f, t, m) {
+  const parts = [];
+  if (f.year && f.month) parts.push(`${m(+f.month)} ${f.year}`);
+  else if (f.year) parts.push(f.year);
+  else if (f.month) parts.push(m(+f.month));
+  if (f.from || f.to) parts.push(`${f.from || "…"} → ${f.to || "…"}`);
+  return parts.length ? parts.join(" · ") : t("allTime");
+}
 
 export default function Filters({ value, onChange, customers = [], list = [] }) {
-  const { t, o, c, lang } = useI18n();
+  const { t, o, c, m, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value });
   const cname = (x) => (lang === "zh" ? x.nameZh || x.nameEn : x.nameEn);
   const loose = [...new Map(list.filter((d) => !d.customerId).map((d) => [d.buyer.trim().toLowerCase(), d.buyer.trim()])).entries()];
-  const active = PANEL_KEYS.filter((k) => value[k]).length + (value.customer ? 1 : 0);
+  const active = PANEL_KEYS.filter((k) => value[k]).length;
   const dirty = JSON.stringify(value) !== JSON.stringify(emptyFilters);
   const customerOptions = [
     { value: "", label: t("allCustomers") },
     ...customers.map((x) => ({ value: x.id, label: cname(x), sub: lang === "zh" ? x.nameEn : x.nameZh })),
     ...loose.map(([k, name]) => ({ value: `b:${k}`, label: name })),
   ];
-  const customerSelect = (className) => (
-    <SearchSelect className={className} value={value.customer} onChange={(v) => onChange({ ...value, customer: v })}
-      options={customerOptions} placeholder={`${t("customer")}: ${t("allCustomers")}`} />
-  );
+
+  // one removable chip per active filter, so the person always sees what the list is filtered by
+  const chips = [];
+  if (value.year || value.month) chips.push({ id: "period", label: periodLabel({ ...value, from: "", to: "" }, t, m), clear: { year: "", month: "" } });
+  if (value.from || value.to) chips.push({ id: "range", label: `${t("from")} ${value.from || "…"} · ${t("to")} ${value.to || "…"}`, clear: { from: "", to: "" } });
+  if (value.customer) chips.push({ id: "customer", label: customerOptions.find((x) => x.value === value.customer)?.label || t("customer"), clear: { customer: "" } });
+  if (value.currency) chips.push({ id: "currency", label: c(value.currency), clear: { currency: "" } });
+  if (value.color) chips.push({ id: "color", label: o(value.color), clear: { color: "" } });
+  if (value.visc) chips.push({ id: "visc", label: `${t("viscosity")}: ${o(value.visc)}`, clear: { visc: "" } });
+  if (value.logo) chips.push({ id: "logo", label: o(value.logo), clear: { logo: "" } });
+  if (value.thick) chips.push({ id: "thick", label: `${t("thickness")}: ${value.thick}`, clear: { thick: "" } });
+  if (value.width) chips.push({ id: "width", label: `${t("width")}: ${value.width}`, clear: { width: "" } });
+  if (value.length) chips.push({ id: "length", label: `${t("length")}: ${value.length}`, clear: { length: "" } });
 
   return (
     <div className="border-b border-slate-100">
-      <div className="flex items-center gap-2 p-3 sm:p-4">
-        <div className="relative min-w-[8rem] flex-1">
-          <Search size={17} className="absolute start-3 top-3 text-slate-400" />
-          <input className={`${inp} pe-3`} style={{ paddingInlineStart: 40 }} placeholder={t("search")} value={value.q} onChange={set("q")} />
+      <div className="space-y-4 p-3 sm:p-4">
+        {/* search + customer + more filters */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_15rem_auto]">
+          <div className="relative min-w-0">
+            <Search size={17} className="pointer-events-none absolute start-3 top-3 text-slate-400" />
+            <input className={`${inp} pe-3`} style={{ paddingInlineStart: 40 }} placeholder={t("search")} value={value.q} onChange={set("q")} />
+          </div>
+          <SearchSelect className="order-3 col-span-2 min-w-0 sm:order-none sm:col-span-1" value={value.customer} onChange={(v) => onChange({ ...value, customer: v })}
+            options={customerOptions} placeholder={`${t("customer")}: ${t("allCustomers")}`} />
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+            className={`flex shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition ${open || active ? "border-sky-300 bg-sky-50 text-sky-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+            <SlidersHorizontal size={17} /><span className="hidden sm:inline">{t("moreFilters")}</span>
+            {active > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-600 px-1 text-xs text-white">{active}</span>}
+          </button>
         </div>
-        {customerSelect("hidden w-60 shrink-0 sm:block")}
-        <button onClick={() => setOpen(!open)}
-          className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition ${open || active ? "border-sky-300 bg-sky-50 text-sky-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
-          <SlidersHorizontal size={17} /><span className="hidden sm:inline">{t("filters")}</span>
-          {active > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-600 px-1 text-xs text-white">{active}</span>}
-        </button>
+
+        <PeriodBar list={list} value={value} onChange={onChange} />
+
+        {chips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {chips.map((x) => (
+              <span key={x.id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-sky-200 bg-sky-50 py-1 ps-3 pe-1 text-xs font-medium text-sky-700">
+                <span className="truncate">{x.label}</span>
+                <button type="button" aria-label={t("clear")} onClick={() => onChange({ ...value, ...x.clear })} className="rounded-full p-1 hover:bg-sky-100"><X size={13} /></button>
+              </span>
+            ))}
+            {dirty && <button type="button" onClick={() => onChange(emptyFilters)} className="flex items-center gap-1 px-1 text-xs font-medium text-slate-500 hover:text-slate-900">{t("clear")}</button>}
+          </div>
+        )}
       </div>
 
       {open && (
         <div className="space-y-5 border-t border-slate-100 bg-slate-50/70 p-3 sm:p-4">
-          <PeriodBar list={list} value={value} onChange={onChange} />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="col-span-2 sm:hidden"><span className="mb-1 block text-xs font-medium text-slate-500">{t("customer")}</span>{customerSelect("")}</div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Label text={t("from")}><input type="date" className={inp} value={value.from} onChange={set("from")} /></Label>
             <Label text={t("to")}><input type="date" className={inp} value={value.to} onChange={set("to")} /></Label>
             <Label text={t("currency")}><select className={inp} value={value.currency} onChange={set("currency")}><option value="">{t("all")}</option>{CURRENCIES.map((x) => <option key={x} value={x}>{c(x)}</option>)}</select></Label>
@@ -75,15 +111,14 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
           <div>
             <p className="text-sm font-semibold text-slate-700">{t("advanced")}</p>
             <p className="mb-3 text-xs text-slate-400">{t("advHint")}</p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <Label text={t("thickness")}><input type="number" step="any" className={inp} value={value.thick} onChange={set("thick")} /></Label>
-              <Label text={t("width")}><input type="number" step="any" className={inp} value={value.width} onChange={set("width")} /></Label>
-              <Label text={t("length")}><input type="number" step="any" className={inp} value={value.length} onChange={set("length")} /></Label>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <Label text={t("thickness")}><input type="number" step="any" inputMode="decimal" className={inp} value={value.thick} onChange={set("thick")} /></Label>
+              <Label text={t("width")}><input type="number" step="any" inputMode="decimal" className={inp} value={value.width} onChange={set("width")} /></Label>
+              <Label text={t("length")}><input type="number" step="any" inputMode="decimal" className={inp} value={value.length} onChange={set("length")} /></Label>
               <Label text={t("viscosity")}><select className={inp} value={value.visc} onChange={set("visc")}><option value="">{t("any")}</option>{VISCOSITIES.map((x) => <option key={x} value={x}>{o(x)}</option>)}</select></Label>
               <Label text={t("logo")}><select className={inp} value={value.logo} onChange={set("logo")}><option value="">{t("any")}</option>{LOGOS.map((x) => <option key={x} value={x}>{o(x)}</option>)}</select></Label>
             </div>
           </div>
-          {dirty && <button onClick={() => onChange(emptyFilters)} className="flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900"><X size={15} />{t("clear")}</button>}
         </div>
       )}
     </div>
