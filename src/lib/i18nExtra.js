@@ -1,5 +1,6 @@
 export const extra = {
   en: {
+    fxRate: "Exchange rate on shipping day", totalEgp: "Total in EGP", fxMissing: "Enter the exchange rate to see the EGP value.", fxMissingShort: "No exchange rate",
     navFiles: "Files", filesSub: "Upload delivery notes and other files for the office. Add a note so we know what it is.",
     usernameLabel: "Username", dropHere: "Tap or drop files here", images: "Images", upload: "Upload", open: "Open",
     fileNotePh: "Note (e.g. delivery note for customer X, 3 rolls...)", statusNew: "New", statusDone: "Done", markDone: "Mark as done", reopen: "Reopen",
@@ -35,6 +36,7 @@ export const extra = {
     unpricedN: "{0} deliveries have no price (counted as 0).",
   },
   zh: {
+    fxRate: "发货当日汇率", totalEgp: "埃镑总额", fxMissing: "请输入汇率以显示埃镑金额。", fxMissingShort: "未填汇率",
     navFiles: "文件", filesSub: "上传发货单等文件给办公室，请写备注说明内容。",
     usernameLabel: "用户名", dropHere: "点击或拖拽文件到这里", images: "图片", upload: "上传", open: "打开",
     fileNotePh: "备注（例如：客户X的发货单，3卷……）", statusNew: "待处理", statusDone: "已处理", markDone: "标记为已处理", reopen: "重新打开",

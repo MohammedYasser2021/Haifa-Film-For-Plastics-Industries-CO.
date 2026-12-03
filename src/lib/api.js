@@ -5,7 +5,7 @@ const fromRow = (r) => {
   const { notes, meta } = parseNotes(r.notes);
   return {
   measure: meta.measure === "other" || meta.unit === "kg" ? "other" : "m", unitName: meta.unitName ?? (meta.unit === "kg" ? "kg" : ""), measureTotal: meta.total ?? meta.kg ?? "",
-  product: meta.product ?? "", sheet: meta.sheet ?? null,
+  product: meta.product ?? "", fxRate: meta.fx ?? "", sheet: meta.sheet ?? null,
   id: r.id, buyer: r.buyer, customerId: r.customer_id, orderNo: r.order_no, date: r.delivery_date, currency: r.currency,
   notes, receiver: r.receiver, updatedAt: r.updated_at, createdAt: r.created_at, scanPath: r.scan_path,
   items: [...(r.delivery_items || [])].sort((a, b) => a.position - b.position).map((i) => ({

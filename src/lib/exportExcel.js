@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { SUPPLIER, totals, itemSqm, itemTotal, num, colSpans, SPEC_COLS, specText, curText } from "./utils";
+import { SUPPLIER, totals, itemSqm, itemTotal, num, colSpans, SPEC_COLS, specText, curText, hasFx, totalEgp, BASE_CURRENCY } from "./utils";
 
 const FONT = "微软雅黑";
 const thin = { style: "thin" };
@@ -69,14 +69,26 @@ export async function exportExcel(d, { lang = "en", buyer } = {}) {
   set(`J${tr}`, { formula: `SUM(J${first}:J${last})`, result: T.total }, { ...red, fmt: `#,##0.000" ${cur}"` });
   ws.getRow(tr).height = 23;
 
-  // notes + receiver
-  ws.mergeCells(`B${tr + 1}:J${tr + 1}`); ws.mergeCells(`A${tr + 2}:J${tr + 2}`);
-  set(`A${tr + 1}`, "Notes\n备注", { size: 11, wrap: true });
-  set(`B${tr + 1}`, d.notes, { size: 11, align: "left", wrap: true });
-  set(`A${tr + 2}`, `收货人签字\nReceiver sign:${d.receiver ? "  " + d.receiver : ""}`, { size: 11, wrap: true });
-  ws.getRow(tr + 1).height = 33; ws.getRow(tr + 2).height = 42;
+  // optional row: exchange rate of the shipping day + total in EGP
+  const x = hasFx(d) ? 1 : 0;
+  if (x) {
+    const fr = tr + 1;
+    ws.mergeCells(`A${fr}:F${fr}`); ws.mergeCells(`G${fr}:I${fr}`);
+    set(`A${fr}`, `Exchange rate (汇率): 1 ${d.currency} = ${num(d.fxRate)} ${BASE_CURRENCY}`, { bold: true, align: "right" });
+    set(`G${fr}`, "Total EGP (埃镑)", { bold: true });
+    set(`J${fr}`, { formula: `J${tr}*${num(d.fxRate)}`, result: totalEgp(d) }, { bold: true, fmt: `#,##0.00" ${curText(BASE_CURRENCY, lang)}"` });
+    ws.getRow(fr).height = 23;
+  }
 
-  for (let r = 1; r <= tr + 2; r++) for (let c = 1; c <= 10; c++) ws.getRow(r).getCell(c).border = BORDER;
+  // notes + receiver
+  const nr = tr + x + 1;
+  ws.mergeCells(`B${nr}:J${nr}`); ws.mergeCells(`A${nr + 1}:J${nr + 1}`);
+  set(`A${nr}`, "Notes\n备注", { size: 11, wrap: true });
+  set(`B${nr}`, d.notes, { size: 11, align: "left", wrap: true });
+  set(`A${nr + 1}`, `收货人签字\nReceiver sign:${d.receiver ? "  " + d.receiver : ""}`, { size: 11, wrap: true });
+  ws.getRow(nr).height = 33; ws.getRow(nr + 1).height = 42;
+
+  for (let r = 1; r <= nr + 1; r++) for (let c = 1; c <= 10; c++) ws.getRow(r).getCell(c).border = BORDER;
 
   const buf = await wb.xlsx.writeBuffer();
   const a = document.createElement("a");

@@ -22,10 +22,16 @@ export const totals = (d) => ({
   other: isOther(d) ? num(d.measureTotal) : 0,
   total: d.items.reduce((s, i) => s + itemTotal(i), 0),
 });
+// Foreign-currency deliveries (e.g. USD): the exchange rate of the shipping day to EGP is typed on the delivery (fxRate = EGP for 1 unit of the delivery currency).
+// totalEgp = total x fxRate.  A delivery already in EGP needs no rate.
+export const BASE_CURRENCY = "EGP";
+export const needsFx = (d) => !!d.currency && d.currency !== BASE_CURRENCY;
+export const hasFx = (d) => needsFx(d) && num(d.fxRate) > 0;
+export const totalEgp = (d) => (d.currency === BASE_CURRENCY ? totals(d).total : hasFx(d) ? totals(d).total * num(d.fxRate) : 0);
 export const emptyItem = () => ({ id: crypto.randomUUID(), color: COLORS[0], logo: LOGOS[0], viscosity: "M", thickness: "", width: "", length: "", qty: "", price: "" });
 export const emptyDelivery = () => ({
   id: crypto.randomUUID(), buyer: "", orderNo: "", date: new Date().toISOString().slice(0, 10),
-  currency: "EGP", items: [emptyItem()], notes: "", receiver: "", measure: "m", unitName: "", measureTotal: "", product: "", sheet: null,
+  currency: "EGP", fxRate: "", items: [emptyItem()], notes: "", receiver: "", measure: "m", unitName: "", measureTotal: "", product: "", sheet: null,
 });
 
 export const plain = (v) => String(+Number(v).toFixed(4));            // 12437.5
@@ -76,7 +82,7 @@ export const fmt = (v) => Number(v).toLocaleString("en-US", { maximumFractionDig
 export const today = () => new Date().toISOString().slice(0, 10);
 
 export const duplicateDelivery = (d) => ({
-  ...d, id: crypto.randomUUID(), orderNo: "", date: today(), notes: "", receiver: "", measureTotal: "", sheet: null, updatedAt: undefined, createdAt: undefined,
+  ...d, id: crypto.randomUUID(), orderNo: "", date: today(), notes: "", receiver: "", measureTotal: "", fxRate: "", sheet: null, updatedAt: undefined, createdAt: undefined,
   items: d.items.map((i) => ({ ...i, id: crypto.randomUUID() })),
 });
 
@@ -117,6 +123,7 @@ export function composeNotes(d) {
     if (otherLabel(d)) meta.unitName = otherLabel(d);
     if (String(d.measureTotal ?? "").trim() !== "") meta.total = num(d.measureTotal);
   }
+  if (needsFx(d) && num(d.fxRate) > 0) meta.fx = num(d.fxRate);                // EGP per 1 unit of the delivery currency on the shipping day
   if (String(d.product || "").trim()) meta.product = String(d.product).trim();   // product name written on the note / in the warehouse sheet (e.g. "KEMET乳白膜")
   if (d.sheet) meta.sheet = d.sheet;                                           // totals written on the paper when they differ from the rows (used only by the monthly sheet)
   return Object.keys(meta).length ? `${text}\n[[hf:${JSON.stringify(meta)}]]` : text;

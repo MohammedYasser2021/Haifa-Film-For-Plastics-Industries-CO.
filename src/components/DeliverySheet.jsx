@@ -1,5 +1,5 @@
 import React from "react";
-import { SUPPLIER, totals, itemSqm, itemTotal, plain, money, dateText, curText, colSpans, SPEC_COLS, specText } from "../lib/utils";
+import { SUPPLIER, totals, itemSqm, itemTotal, plain, money, dateText, curText, colSpans, SPEC_COLS, specText, hasFx, totalEgp, BASE_CURRENCY } from "../lib/utils";
 
 // Pixel layout copied from the original Excel (column widths / row heights in pt * 1.333)
 const W = [88, 72, 72, 82, 93, 80, 80, 86, 90, 150];
@@ -51,6 +51,13 @@ export default function DeliverySheet({ delivery: d, exporting = false, lang = "
           <td className={cell} />
           <td className={cell}>{money(T.total, 3)} {cur}</td>
         </tr>
+        {hasFx(d) && (
+          <tr style={px(23)} className="text-[13.3px] font-bold">
+            <td colSpan={6} className={`${cell} !text-right pr-2`}>{`Exchange rate (汇率): 1 ${d.currency} = ${plain(d.fxRate)} ${BASE_CURRENCY}`}</td>
+            <td colSpan={2} className={cell}>Total EGP (埃镑)</td>
+            <td colSpan={2} className={cell}>{money(totalEgp(d))} {curText(BASE_CURRENCY, lang)}</td>
+          </tr>
+        )}
         <tr style={px(33)} className="text-[14.7px]">
           <td className={cell} style={{ whiteSpace: "pre-line" }}>{"Notes\n备注"}</td>
           <td colSpan={9} className={`${cell} !text-left whitespace-pre-wrap`}>{d.notes}</td>

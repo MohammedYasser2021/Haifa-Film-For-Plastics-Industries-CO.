@@ -3,7 +3,7 @@ import { Plus, Trash2, Lock, Zap } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
-import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, isOther, otherLabel } from "../lib/utils";
+import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, needsFx, hasFx, totalEgp, BASE_CURRENCY, plain, money, num, logoBase, isOther, otherLabel } from "../lib/utils";
 import { parseQuickLines } from "../lib/checks";
 
 const base = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -113,10 +113,25 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
               <div className="relative"><input className={`${base} bg-slate-100 pr-9 text-slate-500`} value={SUPPLIER} disabled /><Lock size={14} className="absolute right-3 top-3 text-slate-400" /></div>
             </Field>
             <Field label={t("date")}><input type="date" className={base} value={d.date} onChange={(e) => up("date", e.target.value)} /></Field>
-            <Field label={t("currency")}><Select value={d.currency} options={CURRENCIES} render={c} onChange={(v) => up("currency", v)} /></Field>
+            <Field label={t("currency")}><Select value={d.currency} options={CURRENCIES} render={c} onChange={(v) => setD((p) => ({ ...p, currency: v, fxRate: v === BASE_CURRENCY ? "" : p.fxRate }))} /></Field>
             <div className="lg:col-span-2"><span className="mb-1 block text-xs font-medium text-slate-500">{t("buyer")}</span><CustomerPicker customers={customers} buyer={d.buyer} customerId={d.customerId} onChange={pickCustomer} inputClass={base} /></div>
             <Field label={t("orderNo")} className="lg:col-span-2"><input className={`${base} font-mono tracking-wide`} value={d.orderNo} onChange={(e) => up("orderNo", e.target.value.toUpperCase())} placeholder="HFTBB20261101" /></Field>
           </div>
+          {needsFx(d) && (
+            <div className="mt-4 grid items-end gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label={`${t("fxRate")} (1 ${d.currency} = ? ${BASE_CURRENCY})`}>
+                <NumInput field="fx" value={d.fxRate ?? ""} suffix={BASE_CURRENCY} placeholder="54" onChange={(v) => up("fxRate", v)} />
+              </Field>
+              <div className="sm:col-span-1 lg:col-span-3">
+                <span className="mb-1 block text-xs font-medium text-slate-500">{t("totalEgp")}</span>
+                <div className="flex min-h-[2.375rem] items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-slate-700">
+                  {hasFx(d)
+                    ? <><span className="text-slate-500">{money(T.total)} {d.currency} × {plain(d.fxRate)} = </span><b className="text-emerald-800">{money(totalEgp(d))} {BASE_CURRENCY}</b></>
+                    : <span className="text-amber-700">{t("fxMissing")}</span>}
+                </div>
+              </div>
+            </div>
+          )}
           <p className="mt-2 text-xs text-slate-400">{t("orderHint")}</p>
         </section>
 
@@ -191,6 +206,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
           <span className="text-slate-500">{t("qty")}: <b className="text-slate-900">{plain(T.qty)}</b></span>
           <span className="text-slate-500">{isOther(d) ? otherLabel(d) || "—" : t("sqm")}: <b className="text-slate-900">{isOther(d) ? plain(T.other) : plain(T.sqm)}</b></span>
           <span className="text-slate-500">{t("total")}: <b className="text-red-700">{money(T.total, 3)} {d.currency}</b></span>
+          {hasFx(d) && <span className="text-slate-500">{t("totalEgp")}: <b className="text-emerald-700">{money(totalEgp(d))} {BASE_CURRENCY}</b></span>}
         </div>
         <div className="flex items-center gap-2">
           {err && <span className="mr-2 text-sm text-red-600">{t("required")}</span>}

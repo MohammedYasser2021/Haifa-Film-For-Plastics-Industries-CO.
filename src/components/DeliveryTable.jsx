@@ -1,7 +1,7 @@
 import React from "react";
 import { Eye, Pencil, Trash2, Copy, FileSpreadsheet, FileText, Inbox, ChevronUp, ChevronDown } from "lucide-react";
 import { useI18n } from "../lib/i18n";
-import { totals, plain, money, isOther, otherLabel } from "../lib/utils";
+import { totals, plain, money, isOther, otherLabel, needsFx, hasFx, totalEgp, BASE_CURRENCY } from "../lib/utils";
 
 const measureText = (d, T) => `${plain(T.other)} ${otherLabel(d)}`.trim();
 
@@ -66,7 +66,7 @@ export default function DeliveryTable(props) {
                   <td className="px-5 py-4 text-slate-600">{d.date}</td>
                   <td className="px-5 py-4 text-slate-700">{plain(T.qty)}</td>
                   <td className="px-5 py-4 text-slate-700">{isOther(d) ? measureText(d, T) : plain(T.sqm)}</td>
-                  <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-900">{money(T.total)} {d.currency}</td>
+                  <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-900">{money(T.total)} {d.currency}{needsFx(d) && <span className="block text-xs font-medium text-emerald-700">{hasFx(d) ? `= ${money(totalEgp(d))} ${BASE_CURRENCY} (× ${plain(d.fxRate)})` : <span className="text-amber-600">{t("fxMissingShort")}</span>}</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2"><Actions d={d} t={t} p={props} /></td>
                 </tr>
               );
@@ -89,6 +89,7 @@ export default function DeliveryTable(props) {
                 </div>
                 <div className="shrink-0 text-end">
                   <p className="text-base font-bold text-slate-900">{money(T.total)} <span className="text-xs font-medium text-slate-500">{d.currency}</span></p>
+                  {hasFx(d) && <p className="text-xs font-medium text-emerald-700">= {money(totalEgp(d))} {BASE_CURRENCY}</p>}
                   <p className="text-xs text-slate-400">{d.date}</p>
                 </div>
               </div>
