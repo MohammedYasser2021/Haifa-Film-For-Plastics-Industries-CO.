@@ -24,11 +24,12 @@ import BackupPage from "./components/BackupPage";
 import ImportPage from "./components/ImportPage";
 import ProductionPage from "./components/ProductionPage";
 import FilesPage from "./components/FilesPage";
+import ContactsPage from "./components/ContactsPage";
 import { countNewFiles } from "./lib/filesApi";
 import Modal from "./components/Modal";
 import PageBanner from "./components/SectionArt";
 
-const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], files: ["navFiles", "filesSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"], import: ["navImport", "importSub"] };
+const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], files: ["navFiles", "filesSub"], contacts: ["navContacts", "contactsSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"], import: ["navImport", "importSub"] };
 const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 export default function App() {
@@ -106,7 +107,7 @@ export default function App() {
   const doPdf = download(exportPdf);
 
   // a page the role may not open falls back to deliveries
-  const allowed = ["users", "backup"].includes(page) ? role === "owner" : page === "import" ? ["owner", "admin"].includes(role) : ["production", "files"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
+  const allowed = ["users", "backup"].includes(page) ? role === "owner" : page === "import" ? ["owner", "admin"].includes(role) : ["production", "files", "contacts"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
   const current = allowed ? page : "deliveries";
   const [title, sub] = TITLES[current];
 
@@ -161,6 +162,7 @@ export default function App() {
       {!loading && current === "import" && <ImportPage list={list} customers={customers} onSaved={reload} />}
       {current === "production" && <ProductionPage role={role} customers={customers} onCustomersChanged={reload} />}
       {current === "files" && <FilesPage onChanged={refreshFiles} />}
+      {current === "contacts" && <ContactsPage customers={customers} onCustomersChanged={reload} />}
       {current === "users" && <div className={card}><UsersManager /></div>}
       {current === "backup" && <BackupPage list={list} customers={customers} />}
 

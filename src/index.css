@@ -343,3 +343,6 @@ html.dark .focus\:border-sky-500:focus{border-color:#38bdf8}
 html.dark .text-slate-200{color:#2b3b57}
 /* solid amber buttons keep dark text in dark mode */
 html.dark .bg-amber-400.text-slate-900, html.dark .bg-amber-400 .text-slate-900 { color: #0f172a; }
+html.dark .text-violet-700{color:#c4b5fd}
+html.dark .ring-violet-300{--tw-ring-color:rgba(167,139,250,.5)}
+html.dark .border-violet-300{border-color:rgba(167,139,250,.5)}
