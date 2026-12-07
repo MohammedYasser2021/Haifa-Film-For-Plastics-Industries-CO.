@@ -2,6 +2,7 @@
 //   to = "zh"  -> film types, customers and waste notes are written in Chinese
 //   to = "en"  -> the same, in English
 //   anything else ("both") -> nothing is changed
+// Coating sheet (stage "coat"): film types and customers are always written in English, exactly as the head-office sheet has them.
 // Only text we are sure about is translated; everything else is written exactly as stored.
 // Blown-film sheet (stage "blow"): the film type is always a RAW film, so it is written the way the head-office sheet writes it:
 //   zh -> 透明膜原膜 / 乳白膜原膜 / 黑白膜原膜        en -> Clear White / Milky White / B & W   (no "No Logo" - a raw blown film is never printed)
@@ -30,6 +31,8 @@ export function parseFilm(text) {
 export function filmText(text, to, stage) {
   const f = parseFilm(text);
   if (!f) return text;
+  // stage "coat": the head-office coating sheet is typed in English on the floor: Clear White / Clear White Logo / B & W / B & W Logo (no "No Logo", never Chinese) - in both header languages
+  if (stage === "coat") return f.logo ? `${f.color} Logo` : f.color;
   if (stage === "blow") {
     if (to === "zh") return `${ZH_COLOR[f.color]}${f.logo ? "印字" : ""}膜原膜`;
     return f.logo ? `${f.color} Logo` : f.color;
@@ -75,7 +78,7 @@ export function makeTranslator(to, customers = [], stage) {
     if (typeof v !== "string") return v;
     if (kind === "cat") return filmText(v, to, stage);
     if (kind === "rawcat") return filmText(v, to, "printraw");
-    if (kind === "cust") return customerText(v, to, customers);
+    if (kind === "cust") return customerText(v, stage === "coat" ? "en" : to, customers);   // coating sheet: customers are written with their English names, like the head-office sheet
     if (kind === "note") return noteText(v, to);
     return v;
   };

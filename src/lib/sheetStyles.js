@@ -1666,33 +1666,42 @@ export const SHEET_STYLE = {
   "sheetZh": "涂布投产",
   "widths": [
    9.0,
-   13,
-   13,
-   15,
-   12,
-   20,
-   18,
-   17,
-   24,
-   22,
-   15,
-   19,
+   10.125,
+   10.875,
+   12.25,
+   12.25,
+   22.0,
+   16.375,
+   26.125,
+   10.25,
+   10.75,
+   22.375,
+   16.5,
+   23.625,
+   11.875,
+   12.0,
    28.25,
-   27
+   22.125
+  ],
+  "hidden": [
+   7,
+   9,
+   12
   ],
   "headH": [
-   32,
-   64
+   30.0,
+   47.25
   ],
-  "rowH": 32,
+  "rowH": 30.0,
   "defH": 14.25,
+  "defW": 9.0,
   "head": [
    [
     {
      "v": "Date",
      "vz": "日期",
      "fn": "Calibri",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -1709,7 +1718,7 @@ export const SHEET_STYLE = {
      "v": "Coating Raw Materials Issued",
      "vz": "涂布领料",
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
      "fill": "FFB6C7EA",
@@ -1726,10 +1735,10 @@ export const SHEET_STYLE = {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1737,16 +1746,17 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1754,16 +1764,17 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1771,16 +1782,17 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1788,16 +1800,17 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1805,16 +1818,53 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
+     "bd": [
+      null,
+      null,
+      "medium",
+      "thin"
+     ],
+     "wrap": false,
+     "nf": "General",
+     "noal": true
+    },
+    {
+     "v": null,
+     "vz": null,
+     "fn": "宋体",
+     "fs": 12.0,
+     "fb": false,
+     "fc": null,
+     "fill": null,
+     "bd": [
+      null,
+      null,
+      "medium",
+      "thin"
+     ],
+     "wrap": false,
+     "nf": "General",
+     "noal": true
+    },
+    {
+     "v": null,
+     "vz": null,
+     "fn": "宋体",
+     "fs": 12.0,
+     "fb": false,
+     "fc": null,
+     "fill": null,
      "bd": [
       null,
       "thin",
@@ -1822,13 +1872,14 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": "Coated Film Output",
      "vz": "涂布产出",
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
      "fill": "FFB6C7EA",
@@ -1845,10 +1896,10 @@ export const SHEET_STYLE = {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1856,16 +1907,17 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1873,16 +1925,17 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1890,16 +1943,17 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       null,
       null,
@@ -1907,16 +1961,35 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 13,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
+     "bd": [
+      null,
+      null,
+      "medium",
+      "thin"
+     ],
+     "wrap": false,
+     "nf": "General",
+     "noal": true
+    },
+    {
+     "v": null,
+     "vz": null,
+     "fn": "宋体",
+     "fs": 12.0,
+     "fb": false,
+     "fc": null,
+     "fill": null,
      "bd": [
       null,
       "medium",
@@ -1924,7 +1997,8 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     }
    ],
    [
@@ -1932,10 +2006,10 @@ export const SHEET_STYLE = {
      "v": null,
      "vz": null,
      "fn": "宋体",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
-     "fill": "FFB6C7EA",
+     "fill": null,
      "bd": [
       "medium",
       "thin",
@@ -1943,13 +2017,14 @@ export const SHEET_STYLE = {
       "thin"
      ],
      "wrap": false,
-     "nf": "General"
+     "nf": "General",
+     "noal": true
     },
     {
      "v": "105 Adhesive (KG)",
      "vz": "105胶（KG)",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -1966,7 +2041,7 @@ export const SHEET_STYLE = {
      "v": "108 Adhesive (KG)",
      "vz": "108胶（KG)",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -1983,7 +2058,7 @@ export const SHEET_STYLE = {
      "v": "Crosslinking Agent (KG)",
      "vz": "交联剂(KG)",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2000,7 +2075,7 @@ export const SHEET_STYLE = {
      "v": "Mesh Count",
      "vz": "网线",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2017,7 +2092,7 @@ export const SHEET_STYLE = {
      "v": "Raw Film Type",
      "vz": "原膜品类",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2034,7 +2109,7 @@ export const SHEET_STYLE = {
      "v": "Specifications",
      "vz": "型号规格",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2048,10 +2123,44 @@ export const SHEET_STYLE = {
      "nf": "General"
     },
     {
+     "v": "Raw Film Type & Specifications",
+     "vz": "原膜品类型号规格",
+     "fn": "宋体",
+     "fs": 12.0,
+     "fb": false,
+     "fc": null,
+     "fill": null,
+     "bd": [
+      "thin",
+      "thin",
+      "thin",
+      "thin"
+     ],
+     "wrap": false,
+     "nf": "General"
+    },
+    {
      "v": "Raw Material Used (Meters)",
      "vz": "原材料领用数量（米数）",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
+     "fb": false,
+     "fc": "FF000000",
+     "fill": "FFB6C7EA",
+     "bd": [
+      "thin",
+      "thin",
+      "thin",
+      "thin"
+     ],
+     "wrap": true,
+     "nf": "General"
+    },
+    {
+     "v": "Issued by (signature)",
+     "vz": "领料人 （签字）",
+     "fn": "Calibri",
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2068,7 +2177,7 @@ export const SHEET_STYLE = {
      "v": "Output Product Type",
      "vz": "产出产品品类",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2085,7 +2194,24 @@ export const SHEET_STYLE = {
      "v": "Output Product Specifications",
      "vz": "产出产品规格型号",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
+     "fb": false,
+     "fc": "FF000000",
+     "fill": "FFB6C7EA",
+     "bd": [
+      "thin",
+      "thin",
+      "thin",
+      "thin"
+     ],
+     "wrap": true,
+     "nf": "General"
+    },
+    {
+     "v": "Finished Film",
+     "vz": "成品膜",
+     "fn": "Calibri",
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2102,7 +2228,7 @@ export const SHEET_STYLE = {
      "v": "Output Length (Meters)",
      "vz": "产出米数",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2119,7 +2245,7 @@ export const SHEET_STYLE = {
      "v": "Core Tubes Used (Output Rolls)",
      "vz": "管子领用数量（产出卷数）",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FF000000",
      "fill": "FFB6C7EA",
@@ -2136,7 +2262,7 @@ export const SHEET_STYLE = {
      "v": "Customer",
      "vz": "客户",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": null,
      "fill": "FFB6C7EA",
@@ -2153,7 +2279,7 @@ export const SHEET_STYLE = {
      "v": "Scrap Film (Length in Meters / Reason)",
      "vz": "废膜（米长、原因）",
      "fn": "Calibri",
-     "fs": 12,
+     "fs": 12.0,
      "fb": false,
      "fc": "FFFF0000",
      "fill": "FFB6C7EA",
@@ -2170,214 +2296,293 @@ export const SHEET_STYLE = {
   ],
   "body": [
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "@",
-    "wrap": false
+    "wrap": false,
+    "nf": "@"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
-    "fb": false,
-    "fc": null,
-    "fill": null,
-    "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "wrap": false,
+    "nf": "General"
    },
    {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
     "bd": [
      "thin",
      "thin",
      "thin",
      "thin"
     ],
+    "wrap": false,
+    "nf": "General"
+   },
+   {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
     "fb": false,
     "fc": null,
     "fill": null,
+    "bd": [
+     "thin",
+     "thin",
+     "thin",
+     "thin"
+    ],
+    "wrap": false,
+    "nf": "General"
+   },
+   {
+    "v": null,
+    "vz": null,
     "fn": "宋体",
-    "fs": 11.2,
-    "nf": "General",
-    "wrap": false
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
+    "bd": [
+     "thin",
+     "thin",
+     "thin",
+     "thin"
+    ],
+    "wrap": false,
+    "nf": "General"
+   },
+   {
+    "v": null,
+    "vz": null,
+    "fn": "宋体",
+    "fs": 12.0,
+    "fb": false,
+    "fc": null,
+    "fill": null,
+    "bd": [
+     "thin",
+     "thin",
+     "thin",
+     "thin"
+    ],
+    "wrap": false,
+    "nf": "General"
    }
   ],
   "zoom": 85,

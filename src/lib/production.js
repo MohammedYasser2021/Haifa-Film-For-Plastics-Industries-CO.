@@ -41,10 +41,11 @@ export const STAGES = {
     key: "coat", sheet: "涂布投产", en: "Coating", zh: "涂布", tone: "emerald",
     mats: [M("glue105", "105 Adhesive (KG)", "105胶（KG)"), M("glue108", "108 Adhesive (KG)", "108胶（KG)"), M("xlink", "Crosslinking Agent (KG)", "交联剂(KG)"), M("mesh", "Mesh Count", "网线", true)],
     lines: [F("rawType", "cat", "Raw Film Type", "原膜品类"), F("rawSpec", "spec", "Specifications", "型号规格"), F("rawMeters", "num", "Raw Material Used (Meters)", "原材料领用数量（米数）"), F("outType", "cat", "Output Product Type", "产出产品品类"), F("outSpec", "spec", "Output Product Specifications", "产出产品规格型号"), F("outMeters", "num", "Output Length (Meters)", "产出米数"), F("tubes", "num", "Core Tubes Used (Output Rolls)", "管子领用数量（产出卷数）"), F("customer", "cust", "Customer", "客户"), F("waste", "text", "Scrap Film (Length in Meters / Reason)", "废膜（米长、原因）")],
-    groups: [{ from: 1, to: 7, zh: "涂布领料", en: "Coating Raw Materials Issued" }, { from: 8, to: 13, zh: "涂布产出", en: "Coated Film Output" }],
+    groups: [{ from: 1, to: 9, zh: "涂布领料", en: "Coating Raw Materials Issued" }, { from: 10, to: 16, zh: "涂布产出", en: "Coated Film Output" }],
+    // 17 columns A..Q exactly like the head-office coating sheet: H "原膜品类型号规格", J signer and M "成品膜" are in the sheet but HIDDEN there (the exporter hides them too)
     layout: [D, m("glue105", "105胶（KG)", "Glue 105 (kg)"), m("glue108", "108胶（KG)", "Glue 108 (kg)"), m("xlink", "交联剂(KG)", "Cross-linker (kg)"), m("mesh", "网线", "Mesh line"),
-      l("rawType", "原膜品类", "Raw film"), l("rawSpec", "型号规格", "Spec"), l("rawMeters", "原材料领用数量（米数）", "Raw meters used"),
-      l("outType", "产出产品品类", "Output product"), l("outSpec", "产出产品规格型号", "Output spec"), l("outMeters", "产出米数", "Output meters"), l("tubes", "管子领用数量（产出卷数）", "Tubes used (rolls out)"), l("customer", "客户", "Customer"), l("waste", "废膜（米长、原因）", "Waste (m, reason)")],
+      l("rawType", "原膜品类", "Raw film"), l("rawSpec", "型号规格", "Spec"), B("原膜品类型号规格", "Raw film type & spec"), l("rawMeters", "原材料领用数量（米数）", "Raw meters used"), S,
+      l("outType", "产出产品品类", "Output product"), l("outSpec", "产出产品规格型号", "Output spec"), B("成品膜", "Finished film"), l("outMeters", "产出米数", "Output meters"), l("tubes", "管子领用数量（产出卷数）", "Tubes used (rolls out)"), l("customer", "客户", "Customer"), l("waste", "废膜（米长、原因）", "Waste (m, reason)")],
     stats: [["p_days", (s) => s.days], ["p_rawMeters", (s) => s.nums.rawMeters || 0], ["p_outMeters", (s) => s.nums.outMeters || 0], ["p_tubes", (s) => s.nums.tubes || 0]],
     sumCols: [["p_rawMeters", (s) => s.nums.rawMeters || 0], ["p_outMeters", (s) => s.nums.outMeters || 0], ["p_tubes", (s) => s.nums.tubes || 0]],
   },
@@ -105,16 +106,39 @@ export function cleanEntry(e) {
   const st = STAGES[e.stage];
   const mats = {};
   st.mats.forEach((mt) => { const v = e.mats?.[mt.k]; if (!hasVal(v)) return; if (mt.text) mats[mt.k] = String(v).trim(); else if (num(v)) mats[mt.k] = num(v); });
-  const lines = (e.lines || []).map((ln) => {
+  // coating: glue / cross-linker / mesh belong to the ROW they were written on (e.mats._rows = [{ i: line index, glue105, glue108, xlink, mesh }]).  Those rows are kept as they are;
+  // the day values (mats) are only the sums, used for the statistics - the sheet never shows them when the rows exist.
+  const rowMats = e.stage === "coat" && Array.isArray(e.mats?._rows) ? e.mats._rows.filter((r) => st.mats.some((mt) => hasVal(r[mt.k]))) : [];
+  const rowIdx = new Set(rowMats.map((r) => r.i));
+  const newIdx = new Map();
+  const lines = [];
+  (e.lines || []).forEach((ln, idx) => {
     const o = {};
     st.lines.forEach((f) => {
       let v = ln[f.k];
       if (f.kind === "num") { if (!hasVal(v)) v = autoVal(e.stage, ln, f.k); if (hasVal(v)) o[f.k] = Number.isFinite(Number(String(v).replace(/,/g, ""))) ? num(v) : String(v).trim(); }
       else if (hasVal(v)) o[f.k] = String(v).trim();
     });
-    if (e.stage === "coat" && hasVal(ln.batch) && Object.keys(o).length) o.batch = String(ln.batch);   // the link spec -> batch
-    return o;
-  }).filter((o) => Object.keys(o).length);
+    if (!Object.keys(o).length && !rowIdx.has(idx)) return;   // an empty line is dropped - except a coating row that only holds glue / mesh
+    if (e.stage === "coat" && hasVal(ln.batch)) o.batch = String(ln.batch);   // the link spec -> batch
+    newIdx.set(idx, lines.length);
+    lines.push(o);
+  });
+  let _rows = null;
+  if (rowMats.length) {
+    _rows = rowMats.map((r) => {
+      const o = { i: newIdx.get(r.i) };
+      st.mats.forEach((mt) => { const v = r[mt.k]; if (!hasVal(v)) return; if (mt.text) o[mt.k] = String(v).trim(); else if (Number.isFinite(Number(String(v).replace(/,/g, "")))) o[mt.k] = num(v); });
+      return o;
+    }).filter((r) => r.i != null && st.mats.some((mt) => hasVal(r[mt.k])));
+    st.mats.forEach((mt) => delete mats[mt.k]);
+    st.mats.forEach((mt) => {
+      const vals = _rows.map((r) => r[mt.k]).filter(hasVal);
+      if (!vals.length) return;
+      if (mt.text) mats[mt.k] = vals.join(" / "); else { const t = +vals.reduce((a, v) => a + num(v), 0).toFixed(4); if (t) mats[mt.k] = t; }
+    });
+    if (_rows.length) mats._rows = _rows;
+  }
   return { ...e, mats, lines, signer: (e.signer || "").trim(), notes: (e.notes || "").trim() };
 }
 

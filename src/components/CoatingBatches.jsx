@@ -22,18 +22,21 @@ export default function CoatingBatches({ batches, onChange, suggest, errors }) {
   const setB = (id, fn) => onChange(batches.map((b) => (b.id === id ? fn(b) : b)));
   const up = (id, k, v) => setB(id, (b) => ({ ...b, [k]: v }));
   const setSpec = (id, sid, v) => setB(id, (b) => ({ ...b, specs: b.specs.map((s) => (s._id === sid ? { ...s, spec: v } : s)) }));
-  const addSpec = (id, at) => { const n = uid(); setB(id, (b) => { const a = [...b.specs]; a.splice(at === undefined ? a.length : at, 0, { _id: n, spec: "" }); return { ...b, specs: a }; }); setFocusId(n); };
-  const dupSpec = (id, i) => { const n = uid(); setB(id, (b) => { const a = [...b.specs]; a.splice(i + 1, 0, { _id: n, spec: a[i].spec }); return { ...b, specs: a }; }); setFocusId(n); };
-  const delSpec = (id, sid) => setB(id, (b) => ({ ...b, specs: b.specs.length > 1 ? b.specs.filter((s) => s._id !== sid) : [{ _id: uid(), spec: "" }] }));
+  const setMat = (id, sid, k, v) => setB(id, (b) => ({ ...b, specs: b.specs.map((s) => (s._id === sid ? { ...s, mats: { ...(s.mats || {}), [k]: v } } : s)) }));
+  const M = (k) => { const m = st.mats.find((x) => x.k === k); return lang === "zh" ? m.zh : m.en; };
+  const addSpec = (id, at) => { const n = uid(); setB(id, (b) => { const a = [...b.specs]; a.splice(at === undefined ? a.length : at, 0, { _id: n, spec: "", mats: {} }); return { ...b, specs: a }; }); setFocusId(n); };
+  const dupSpec = (id, i) => { const n = uid(); setB(id, (b) => { const a = [...b.specs]; a.splice(i + 1, 0, { _id: n, spec: a[i].spec, mats: {} }); return { ...b, specs: a }; }); setFocusId(n); };
+  const delSpec = (id, sid) => setB(id, (b) => ({ ...b, specs: b.specs.length > 1 ? b.specs.filter((s) => s._id !== sid) : [{ _id: uid(), spec: "", mats: {} }] }));
   // several lines pasted (from Excel) into a spec box -> one spec per line
   const pasteSpecs = (id, sid, text) => {
     const parts = String(text).split(/\r?\n|\t/).map((x) => x.trim()).filter(Boolean);
     if (parts.length < 2) return false;
-    setB(id, (b) => { const i = b.specs.findIndex((s) => s._id === sid); const a = [...b.specs]; a.splice(i, 1, ...parts.map((p) => ({ _id: uid(), spec: p }))); return { ...b, specs: a }; });
+    setB(id, (b) => { const i = b.specs.findIndex((s) => s._id === sid); const a = [...b.specs]; a.splice(i, 1, ...parts.map((p, j) => ({ _id: uid(), spec: p, mats: j === 0 ? s0mats(b, sid) : {} }))); return { ...b, specs: a }; });
     return true;
   };
+  const s0mats = (b, sid) => b.specs.find((s) => s._id === sid)?.mats || {};
   const addBatch = () => { const b = emptyBatch(); onChange([...batches, b]); setFocusId(b.specs[0]._id); };
-  const dupBatch = (i) => { const c = { ...batches[i], id: uid(), specs: batches[i].specs.map((s) => ({ ...s, _id: uid() })) }; const a = [...batches]; a.splice(i + 1, 0, c); onChange(a); };
+  const dupBatch = (i) => { const c = { ...batches[i], id: uid(), specs: batches[i].specs.map((s) => ({ ...s, _id: uid(), mats: {} })) }; const a = [...batches]; a.splice(i + 1, 0, c); onChange(a); };
   const delBatch = (id) => onChange(batches.length > 1 ? batches.filter((b) => b.id !== id) : [emptyBatch()]);
 
   const msg = (e) => fill(t(`pv_${e.code}`), ...e.args.map(String));
@@ -89,8 +92,8 @@ export default function CoatingBatches({ batches, onChange, suggest, errors }) {
             </div>
 
             <div className="mt-3">
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-600">{L("outSpec")}</span>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">{L("outSpec")} <span className="font-normal text-slate-400">· {st.mats.map((m) => (lang === "zh" ? m.zh : m.en)).join(" / ")}</span></span>
                 <span className="text-xs text-slate-500">{t("p_specsSum")}: <b className="tabular-nums text-slate-800">{fmtN(sum)}</b></span>
               </div>
               <div className="space-y-1.5">
@@ -98,13 +101,18 @@ export default function CoatingBatches({ batches, onChange, suggest, errors }) {
                   const bad = hasVal(s.spec) && !SPEC_RE.test(s.spec);
                   const len = coatLen(s.spec);
                   return (
-                    <div key={s._id} className="flex items-center gap-1.5 sm:gap-2">
+                    <div key={s._id} className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <span className="w-5 shrink-0 text-end text-xs tabular-nums text-slate-400 sm:w-6">{i + 1}</span>
                       <input className={`${inp} min-w-0 flex-1 ${bad ? "border-red-300 bg-red-50/40" : ""}`} value={s.spec} list="prod-specs" autoComplete="off" placeholder="1240*800" autoFocus={s._id === focusId}
                         onChange={(e) => setSpec(b.id, s._id, e.target.value)}
                         onPaste={(e) => { if (pasteSpecs(b.id, s._id, e.clipboardData.getData("text"))) e.preventDefault(); }}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addSpec(b.id, i + 1); } }} />
                       <span className={`w-14 shrink-0 text-end text-xs tabular-nums sm:w-20 ${bad ? "text-red-600" : "text-slate-500"}`}>{len ? `${fmtN(len)} m` : ""}</span>
+                      {/* glue / cross-linker / mesh of THIS row of the sheet (written on the row, never added together) */}
+                      {st.mats.map((mt) => (
+                        <input key={mt.k} title={M(mt.k)} placeholder={M(mt.k).replace(/\s*\(KG\)/i, "")} aria-label={M(mt.k)} inputMode={mt.text ? undefined : "decimal"} autoComplete="off"
+                          className={`${inp} w-[4.5rem] shrink-0 px-1.5 text-xs placeholder:text-[10px] ${mt.text ? "" : "text-end tabular-nums"}`} value={s.mats?.[mt.k] ?? ""} onChange={(e) => setMat(b.id, s._id, mt.k, e.target.value)} />
+                      ))}
                       <button type="button" title={t("p_dupRow")} onClick={() => dupSpec(b.id, i)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-sky-600"><Copy size={15} /></button>
                       <button type="button" title={t("p_delRow")} onClick={() => delSpec(b.id, s._id)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={15} /></button>
                     </div>

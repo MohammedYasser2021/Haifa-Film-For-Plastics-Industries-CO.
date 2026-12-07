@@ -3,7 +3,7 @@ import { Plus, Copy, Trash2, ClipboardPaste, CalendarDays, FlaskConical, Package
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { STAGES, cleanEntry, autoVal, summarize, hasVal, uid, fmtN, fill } from "../lib/production";
-import { linesToBatches, batchesToLines, validateBatches } from "../lib/coating";
+import { linesToBatches, batchesToLines, batchesToRows, validateBatches } from "../lib/coating";
 import CustomerSelect from "./CustomerSelect";
 import SearchSelect from "./SearchSelect";
 import { RAW_FILM_TYPES, OUTPUT_PRODUCT_TYPES, typeOptions } from "../lib/productTypes";
@@ -35,7 +35,7 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
   const st = STAGES[entry.stage];
   const isCoat = entry.stage === "coat";
   const [d, setD] = useState(() => ({ ...entry, mats: { ...entry.mats }, lines: (entry.lines.length ? entry.lines : [{}]).map((l) => ({ _id: uid(), ...l })) }));
-  const [batches, setBatches] = useState(() => (isCoat ? linesToBatches(entry.lines) : []));   // coating: the rows are shown as batches (see lib/coating.js)
+  const [batches, setBatches] = useState(() => (isCoat ? linesToBatches(entry.lines, entry.mats?._rows, entry.mats) : []));   // coating: the rows are shown as batches (see lib/coating.js)
   const [focusId, setFocusId] = useState(null);
   const [paste, setPaste] = useState(null);   // null = closed, string = open
 
@@ -59,7 +59,11 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
     success(`${made.length} ${t("p_pasteN")}`); setPaste(null);
   };
 
-  const clean = useMemo(() => cleanEntry({ ...d, lines: isCoat ? batchesToLines(batches) : d.lines.map(({ _id, ...l }) => l) }), [d, batches, isCoat]);
+  const clean = useMemo(() => {
+    if (!isCoat) return cleanEntry({ ...d, lines: d.lines.map(({ _id, ...l }) => l) });
+    const { lines, matRows } = batchesToRows(batches);   // coating: glue / cross-linker / mesh are typed on each row (nothing is added together)
+    return cleanEntry({ ...d, mats: { _rows: matRows }, lines });
+  }, [d, batches, isCoat]);
   const sum = useMemo(() => summarize(entry.stage, [clean]), [clean, entry.stage]);
   const batchErrors = useMemo(() => (isCoat ? validateBatches(batches, entry.lines) : []), [batches, isCoat, entry.lines]);   // values already stored are never blocked
 
@@ -116,7 +120,7 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
           </div>
         </div>
 
-        <section className={secCard}>
+        {!isCoat && <section className={secCard}>
           <SectionHead icon={FlaskConical} tone={st.tone} title={label(st.groups[0])} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {st.mats.map((mt) => (
@@ -124,7 +128,7 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
                 <input className={`${inp} ${mt.text ? "" : "text-end tabular-nums"}`} inputMode={mt.text ? undefined : "decimal"} value={d.mats[mt.k] ?? ""} onChange={(e) => upMat(mt.k, e.target.value)} /></label>
             ))}
           </div>
-        </section>
+        </section>}
 
         <section className={secCard}>
           <SectionHead icon={PackageCheck} tone={st.tone} title={`${label(st.groups[1])}`}

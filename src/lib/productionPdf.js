@@ -136,6 +136,7 @@ function stageReport(book, st, list, { hl, repeatDate, summary, tr, periodText }
   const cols = [];   // indexes of `layout` that are printed
   st.layout.forEach((it, i) => {
     if (it.t === "blank") return;
+    if (st.key === "coat" && it.t === "signer" && !list.some((e) => e.signer)) return;   // the coating sheet has a signer column (hidden there) - printed only when somebody signed
     if (st.key === "blow" && it.k === "weight" && !hasWeight) return;
     cols.push(i);
   });
@@ -158,7 +159,9 @@ function stageReport(book, st, list, { hl, repeatDate, summary, tr, periodText }
   const wrapCol = (it) => it.t === "line" && ["customer", "waste", "note"].includes(it.k);
 
   const blocks = list.map((e, di) => {
-    const n = Math.max(e.lines.length, 1);
+    // coating: glue / cross-linker / mesh sit on the row they were recorded on (e.mats._rows) - same as the Excel sheet
+    const matRows = st.key === "coat" && Array.isArray(e.mats?._rows) && e.mats._rows.length ? e.mats._rows : null;
+    const n = Math.max(e.lines.length, matRows ? Math.max(...matRows.map((x) => x.i)) + 1 : 0, 1);
     let out = `<tbody class="${di % 2 ? "d1" : ""}">`;
     for (let j = 0; j < n; j++) {
       const ln = e.lines[j] || {};
@@ -169,7 +172,8 @@ function stageReport(book, st, list, { hl, repeatDate, summary, tr, periodText }
           if (repeatDate) out += `<td class="dt">${esc(e.date)}<span class="sub">${esc(wk(e.date, hl))}</span></td>`;
           else if (j === 0) out += `<td class="dt" rowspan="${n}">${esc(e.date)}<span class="sub">${esc(wk(e.date, hl))}</span></td>`;
         } else if (it.t === "mat") {
-          if (j === 0) { const v = e.mats[it.k]; out += `<td class="mat n" rowspan="${n}">${hasVal(v) ? (isNumMat(it) ? fmtN(num(v)) : esc(v)) : ""}</td>`; }
+          if (matRows) { const v = matRows.find((x) => x.i === j)?.[it.k]; out += `<td class="mat n">${hasVal(v) ? (isNumMat(it) ? fmtN(num(v)) : esc(v)) : ""}</td>`; }
+          else if (j === 0) { const v = e.mats[it.k]; out += `<td class="mat n" rowspan="${n}">${hasVal(v) ? (isNumMat(it) ? fmtN(num(v)) : esc(v)) : ""}</td>`; }
         } else if (it.t === "signer") {
           if (j === 0) out += `<td rowspan="${n}">${esc(e.signer || "")}</td>`;
         } else if (it.t === "line") {
