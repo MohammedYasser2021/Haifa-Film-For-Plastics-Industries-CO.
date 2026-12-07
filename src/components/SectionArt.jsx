@@ -227,8 +227,59 @@ export function BackupArt({ className }) {
   );
 }
 
-export const ART = { blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, import: ImportArt, users: UsersArt, backup: BackupArt };
-const ACCENT = { blow: "#38bdf8", print: "#f2b01e", coat: "#34d399", deliveries: "#1e88d0", reports: "#a78bfa", sales: "#f2b01e", customers: "#38bdf8", import: "#34d399", users: "#f2b01e", backup: "#38bdf8" };
+export function ContactsArt({ className }) {
+  // an address book with a bookmark tab, and three companies around it linked by dashed "connection" lines
+  const nodes = [[44, 52, BLUE, 0], [276, 52, GOLD, .6], [276, 128, GREEN, 1.2], [44, 128, SKY, 1.8]];
+  return (
+    <Svg className={className} label="Companies directory">
+      <Floor y={164} />
+      {nodes.map(([x, y], i) => <path key={i} className="web-flow" d={`M${x} ${y} Q${x < 160 ? 100 : 220} ${y < 90 ? 70 : 118} 160 90`} stroke="#fff" strokeOpacity=".45" strokeWidth="2" strokeDasharray="4 6" fill="none" />)}
+      {nodes.map(([x, y, c, d], i) => (
+        <g key={i}>
+          <circle className="pulse-ring" style={{ animationDelay: `${d}s` }} cx={x} cy={y} r="16" fill="none" stroke={c} strokeWidth="2" />
+          <g className="bob" style={{ animationDelay: `${d / 2}s` }}>
+            <rect x={x - 15} y={y - 15} width="30" height="30" rx="8" fill={c} />
+            <rect x={x - 8} y={y - 8} width="6" height="6" rx="1.5" fill="#fff" opacity=".9" /><rect x={x + 2} y={y - 8} width="6" height="6" rx="1.5" fill="#fff" opacity=".9" />
+            <rect x={x - 8} y={y + 2} width="6" height="6" rx="1.5" fill="#fff" opacity=".9" /><rect x={x + 2} y={y + 2} width="6" height="6" rx="1.5" fill="#fff" opacity=".6" />
+          </g>
+        </g>
+      ))}
+      <g className="bob">
+        <rect x="116" y="34" width="88" height="112" rx="8" fill={LIGHT} stroke="#fff" strokeOpacity=".25" strokeWidth="2" />
+        <rect x="116" y="34" width="12" height="112" rx="6" fill={GOLD} />
+        <circle cx="166" cy="70" r="14" fill="#fff" opacity=".95" />
+        <path d="M144 112 C144 92 188 92 188 112Z" fill="#fff" opacity=".95" />
+        {[118, 130].map((y, i) => <rect key={y} x="142" y={y} width={i ? 34 : 48} height="5" rx="2.5" fill="#fff" opacity=".4" />)}
+        <path className="glow" d="M196 34 V58 L204 51 L212 58 V34Z" fill={PINK} />
+      </g>
+      <circle className="blink" cx="160" cy="154" r="3" fill={GREEN} />
+    </Svg>
+  );
+}
+
+export function FilesArt({ className }) {
+  // an inbox tray: documents drop into it from a cloud while a "new" badge blinks
+  return (
+    <Svg className={className} label="Files inbox">
+      <Floor y={164} />
+      <path className="bob" d="M92 56 a22 22 0 0 1 10 -40 a30 30 0 0 1 56 5 a20 20 0 0 1 6 36Z" transform="translate(40 4)" fill="#fff" opacity=".95" />
+      <path className="slide-down" d="M160 44 V70 M149 59 L160 72 L171 59" stroke={BLUE} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      {[[110, 0, GOLD], [160, .7, SKY], [208, 1.4, GREEN]].map(([x, d, c], i) => (
+        <g key={i} className="slide-down" style={{ animationDelay: `${d}s` }}>
+          <path d={`M${x - 14} 82 H${x + 6} L${x + 14} 90 V112 H${x - 14}Z`} fill="#fff" />
+          <path d={`M${x + 6} 82 V90 H${x + 14}Z`} fill={c} />
+          <rect x={x - 8} y="96" width="16" height="3" rx="1.5" fill={c} /><rect x={x - 8} y="103" width="11" height="3" rx="1.5" fill="#94a3b8" />
+        </g>
+      ))}
+      <path d="M62 116 H258 L246 156 H74Z" fill={LIGHT} stroke="#fff" strokeOpacity=".25" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M62 116 H112 L120 128 H200 L208 116 H258" fill="none" stroke={GOLD} strokeWidth="3" strokeLinejoin="round" />
+      <circle className="blink" cx="238" cy="104" r="9" fill={PINK} /><circle cx="238" cy="104" r="3" fill="#fff" />
+    </Svg>
+  );
+}
+
+export const ART = { blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, contacts: ContactsArt, files: FilesArt, import: ImportArt, users: UsersArt, backup: BackupArt };
+const ACCENT = { blow: "#38bdf8", print: "#f2b01e", coat: "#34d399", deliveries: "#1e88d0", reports: "#a78bfa", sales: "#f2b01e", customers: "#38bdf8", contacts: "#f472b6", files: "#34d399", import: "#34d399", users: "#f2b01e", backup: "#38bdf8" };
 
 // Header of every page: title + subtitle (+ action buttons) on one side, the animated machine / scene of the section on the other.
 export default function PageBanner({ art, title, sub, children, hideTitleOnMobile = true, actionsClass = "flex" }) {

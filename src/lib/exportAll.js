@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { itemSqm, itemTotal } from "./utils";
+import { itemSqm, itemTotal, exportNotes } from "./utils";
 
 const save = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href); };
 const stamp = () => new Date().toISOString().slice(0, 10);
@@ -20,7 +20,7 @@ export async function exportAllExcel(list, customers) {
   ws.getRow(1).eachCell((c) => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } }; c.alignment = { horizontal: "center" }; });
   [...list].sort((a, b) => a.date.localeCompare(b.date) || a.orderNo.localeCompare(b.orderNo)).forEach((d) => {
     d.items.forEach((i) => {
-      const r = ws.addRow([d.orderNo, d.buyer, byId.get(d.customerId)?.nameZh || "", d.date, d.currency, i.color, i.logo, i.viscosity, +i.thickness, +i.width, +i.length, +i.qty, null, +i.price, null, d.notes, d.receiver, d.createdAt || ""]);
+      const r = ws.addRow([d.orderNo, d.buyer, byId.get(d.customerId)?.nameZh || "", d.date, d.currency, i.color, i.logo, i.viscosity, +i.thickness, +i.width, +i.length, +i.qty, null, +i.price, null, exportNotes(d), d.receiver, d.createdAt || ""]);
       const n = r.number;
       r.getCell(13).value = { formula: `J${n}*K${n}*L${n}`, result: itemSqm(i) };
       r.getCell(15).value = { formula: `M${n}*N${n}`, result: itemTotal(i) };

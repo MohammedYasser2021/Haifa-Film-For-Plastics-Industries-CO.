@@ -77,7 +77,7 @@ export function buildExcelRows(records, { customers, existing, source }) {
     if (paperRolls != null && paperRolls !== rolls) sheet.rolls = paperRolls;
     if (Object.keys(sheet).length) { sheet.calcSqm = r1(sqm); sheet.calcRolls = rolls; }
     const delivery = { id: crypto.randomUUID(), buyer, customerId: cust?.id || "", orderNo: h.order, date: h.date,
-      currency: h.currency || "EGP", items, notes: h.notes || `Imported: ${source}`, receiver: "", measure: "m", unitName: "", measureTotal: "",
+      currency: h.currency || "EGP", items, notes: h.notes || "", receiver: "", measure: "m", unitName: "", measureTotal: "",
       product: h.product, sheet: Object.keys(sheet).length ? sheet : null };
     const status = issues.some((i) => i.level === "dup") ? "dup" : issues.some((i) => i.level === "error") ? "error" : issues.length ? "review" : "ok";
     return { id: delivery.id, delivery, issues, status, rolls, sqm: r1(sqm), paperSqm: h.total != null && h.total !== "" ? r1(given) : null, pages: [ref], date: h.date };

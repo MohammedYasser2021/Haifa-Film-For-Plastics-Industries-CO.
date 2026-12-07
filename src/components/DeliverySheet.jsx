@@ -1,5 +1,5 @@
 import React from "react";
-import { SUPPLIER, totals, itemSqm, itemTotal, plain, money, dateText, curText, colSpans, SPEC_COLS, specText, hasFx, totalEgp, BASE_CURRENCY } from "../lib/utils";
+import { SUPPLIER, totals, itemSqm, itemTotal, plain, money, dateText, curText, colSpans, SPEC_COLS, specText, hasFx, totalEgp, BASE_CURRENCY, exportNotes } from "../lib/utils";
 
 // Pixel layout copied from the original Excel (column widths / row heights in pt * 1.333)
 const W = [88, 72, 72, 82, 93, 80, 80, 86, 90, 150];
@@ -60,7 +60,7 @@ export default function DeliverySheet({ delivery: d, exporting = false, lang = "
         )}
         <tr style={px(33)} className="text-[14.7px]">
           <td className={cell} style={{ whiteSpace: "pre-line" }}>{"Notes\n备注"}</td>
-          <td colSpan={9} className={`${cell} !text-left whitespace-pre-wrap`}>{d.notes}</td>
+          <td colSpan={9} className={`${cell} !text-left whitespace-pre-wrap`}>{exportNotes(d)}</td>
         </tr>
         <tr style={px(42)} className="text-[14.7px]">
           <td colSpan={10} className={cell} style={{ whiteSpace: "pre-line" }}>{"收货人签字\nReceiver sign:"}{d.receiver ? `  ${d.receiver}` : ""}</td>

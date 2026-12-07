@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { SUPPLIER, totals, itemSqm, itemTotal, num, colSpans, SPEC_COLS, specText, curText, hasFx, totalEgp, BASE_CURRENCY } from "./utils";
+import { SUPPLIER, totals, itemSqm, itemTotal, num, colSpans, SPEC_COLS, specText, curText, hasFx, totalEgp, BASE_CURRENCY, exportNotes } from "./utils";
 
 const FONT = "微软雅黑";
 const thin = { style: "thin" };
@@ -84,7 +84,7 @@ export async function exportExcel(d, { lang = "en", buyer } = {}) {
   const nr = tr + x + 1;
   ws.mergeCells(`B${nr}:J${nr}`); ws.mergeCells(`A${nr + 1}:J${nr + 1}`);
   set(`A${nr}`, "Notes\n备注", { size: 11, wrap: true });
-  set(`B${nr}`, d.notes, { size: 11, align: "left", wrap: true });
+  set(`B${nr}`, exportNotes(d), { size: 11, align: "left", wrap: true });
   set(`A${nr + 1}`, `收货人签字\nReceiver sign:${d.receiver ? "  " + d.receiver : ""}`, { size: 11, wrap: true });
   ws.getRow(nr).height = 33; ws.getRow(nr + 1).height = 42;
 

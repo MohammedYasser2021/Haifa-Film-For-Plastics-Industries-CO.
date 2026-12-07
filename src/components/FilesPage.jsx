@@ -121,7 +121,13 @@ export default function FilesPage({ onChanged }) {
                 <div className="mt-0.5 shrink-0"><Icon f={f} /></div>
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-sm font-semibold text-slate-900">{f.file_name}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{f.uploaded_by_name || "—"} · {when(f.created_at)} · {size(f.size || 0)} · <span className="rounded bg-slate-100 px-1.5 py-0.5">{t("kind_" + f.kind)}</span></p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 py-0.5 pe-2.5 ps-0.5 font-medium text-sky-800 ring-1 ring-sky-100" title={t("uploadedBy")}>
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-600 text-[10px] font-bold uppercase text-white">{(f.uploaded_by_name || "?")[0]}</span>
+                      {t("uploadedBy")} <span className="font-semibold capitalize">{f.uploaded_by_name || "—"}</span>
+                    </span>
+                    <span>{when(f.created_at)}</span><span>·</span><span>{size(f.size || 0)}</span><span>·</span><span className="rounded bg-slate-100 px-1.5 py-0.5">{t("kind_" + f.kind)}</span>
+                  </div>
                   {f.note && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-amber-50 px-3 py-2 text-sm text-slate-700">{f.note}</p>}
                   {f.status === "done" && <p className="mt-1.5 text-xs text-emerald-600">✓ {t("statusDone")} {f.done_by_name ? `· ${f.done_by_name}` : ""} {f.done_at ? `· ${when(f.done_at)}` : ""}</p>}
                 </div>

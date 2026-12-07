@@ -128,3 +128,6 @@ export function composeNotes(d) {
   if (d.sheet) meta.sheet = d.sheet;                                           // totals written on the paper when they differ from the rows (used only by the monthly sheet)
   return Object.keys(meta).length ? `${text}\n[[hf:${JSON.stringify(meta)}]]` : text;
 }
+
+// notes that are printed / exported: the automatic "Imported: ..." line added by the import is never shown on a PDF or an Excel sheet
+export const exportNotes = (d) => String(d?.notes || "").split("\n").filter((l) => !/^\s*Imported:/i.test(l)).join("\n").trim();
