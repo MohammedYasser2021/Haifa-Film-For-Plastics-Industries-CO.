@@ -1,271 +1,442 @@
-import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 import logo from "../assets/logo.png";
+import fontUrl from "../assets/fonts/NotoSansSC-Regular-subset.ttf";
 import { COMPANY_SHORT, COMPANY_SUB } from "./utils";
 import { makeTranslator } from "./exportTranslate";
 import { STAGES, STAGE_KEYS, hasVal, num, fmtN, summarize } from "./production";
 import { pickEntries, exportFileName } from "./productionExcel";
 
 // ---------------------------------------------------------------------------------------------
-//  Production PDF  -  A4 landscape, one report per selected stage (+ optional daily summary).
-//  The pages are drawn as HTML (so Chinese / English text always renders correctly), paginated by
-//  measuring, then each page is captured and placed in the PDF.
+//  Production PDF  -  A4 landscape, one clean business report per selected stage (+ optional daily summary).
+//  Real (vector) text drawn with jsPDF - nothing is an image except the small logo - so the file is searchable,
+//  prints sharp and stays small.  Same layout for blown film / printing / coating; only the columns differ.
+//  English-only reports use the built-in Helvetica; Chinese (or bilingual) reports load a Chinese font the first time.
 // ---------------------------------------------------------------------------------------------
 
-const PW = 1123, PH = 794;          // A4 landscape at 96 dpi
-const TONE = {
-  blow:  { dark: "#0c4a6e", mid: "#0284c7", soft: "#e0f2fe", line: "#bae6fd" },
-  print: { dark: "#78350f", mid: "#d97706", soft: "#fef3c7", line: "#fde68a" },
-  coat:  { dark: "#064e3b", mid: "#059669", soft: "#d1fae5", line: "#a7f3d0" },
-};
-const FONT = `"Segoe UI", "Helvetica Neue", Arial, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif`;
+const PW = 841.89, PH = 595.28;     // A4 landscape, pt
+const MX = 30, MT = 32, MB = 40;    // margins
+const INK = [30, 41, 59], MUTED = [100, 116, 139], ACCENT = [30, 58, 95], RULE = [203, 213, 225], SOFT = [241, 245, 249], FAINT = [226, 232, 240], GRID = [148, 163, 184];   // GRID = table borders
 
 const T = {
   period: ["期间", "Period"], allDates: ["全部日期", "All dates"], generated: ["生成日期", "Generated"],
-  days: ["天数", "Days"], rows: ["行数", "Rows"], total: ["合计", "Total"], page: ["第", "Page"], of: ["页 / 共", "of"],
+  days: ["天数", "Days"], rows: ["行数", "Rows"], total: ["合计", "Total"],
   prepared: ["制表人", "Prepared by"], confirmed: ["确认人（签字）", "Confirmed by (signature)"], date: ["日期", "Date"],
   summary: ["每日汇总", "Daily summary"], rolls: ["卷数", "Rolls"], outMeters: ["产出米数", "Output meters"], matKg: ["领料合计(KG)", "Materials (kg)"],
-  rawMeters: ["领用米数", "Raw meters used"], tubes: ["管子/卷数", "Tubes"], report: ["投产报告", "Production Report"], to: ["至", "to"],
+  rawMeters: ["领用米数", "Raw meters used"], tubes: ["管子/卷数", "Tubes"], report: ["投产报告", "Production Report"],
 };
 const TITLE = { blow: ["吹膜投产表", "Blown Film Production Sheet"], print: ["印刷投产表", "Printing Production Sheet"], coat: ["涂布投产表", "Coating Production Sheet"] };
 const WD = { zh: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+const KL = { p_days: "days", p_rolls: "rolls", p_outMeters: "outMeters", p_matKg: "matKg", p_rawMeters: "rawMeters", p_tubes: "tubes" };
 
-const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+// text in the language(s) of the report: [zh, en] -> "zh" | "en" | "zh / en"
 const tx = (key, hl) => (hl === "en" ? T[key][1] : hl === "both" ? `${T[key][0]} / ${T[key][1]}` : T[key][0]);
-const two = (zh, en, hl) => (hl === "en" ? en : hl === "both" ? `${zh}<br><span class="sub">${en}</span>` : zh);
+const two = (zh, en, hl) => (hl === "en" ? en : hl === "both" ? `${zh}\n${en}` : zh);   // two-line heading for bilingual reports
 const wk = (iso, hl) => { const d = new Date(`${iso}T00:00:00Z`).getUTCDay(); return hl === "en" ? WD.en[d] : hl === "both" ? `${WD.zh[d]} ${WD.en[d]}` : WD.zh[d]; };
-const headTxt = (it, hl) => (hl === "en" ? esc(it.en) : hl === "both" ? `${esc(it.zh)}<br><span class="sub">${esc(it.en)}</span>` : esc(it.zh));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const CJK_RE = /[⺀-鿿＀-￯　-〿]/;
 
-const CSS = (c) => `
-.pg{box-sizing:border-box;width:${PW}px;height:${PH}px;background:#fff;color:#0f172a;font-family:${FONT};display:flex;flex-direction:column;position:relative;overflow:hidden}
-.pg *{box-sizing:border-box}
-.bar{height:8px;background:linear-gradient(90deg,${c.dark},${c.mid})}
-.head{display:flex;align-items:center;gap:18px;padding:16px 30px 12px}
-.head img{height:58px;width:auto;object-fit:contain}
-.co{line-height:1.15}.co b{font-size:17px;color:${c.dark}}.co span{display:block;font-size:11px;color:#64748b;margin-top:2px}
-.ttl{margin-inline-start:auto;text-align:right}
-.ttl h1{margin:0;font-size:21px;color:${c.dark};letter-spacing:.2px}.ttl p{margin:3px 0 0;font-size:11.5px;color:#475569}
-.rule{height:2px;margin:0 30px;background:${c.line}}
-.body{flex:1;min-height:0;overflow:hidden;padding:12px 30px 8px}
-.kpis{display:flex;gap:12px;margin-bottom:12px}
-.kpi{flex:1;border:1px solid ${c.line};background:${c.soft};border-radius:10px;padding:9px 14px;border-inline-start:5px solid ${c.mid}}
-.kpi small{display:block;font-size:10.5px;color:#475569;font-weight:600}.kpi b{display:block;font-size:22px;color:${c.dark};margin-top:2px;font-variant-numeric:tabular-nums}
-.sec{font-size:13px;font-weight:700;color:${c.dark};margin:0 0 7px}
-table{width:100%;border-collapse:collapse;font-size:10.5px;table-layout:auto}
-th{background:${c.dark};color:#fff;font-weight:600;padding:6px 5px;border:1px solid ${c.dark};text-align:center;line-height:1.25}
-th.g{background:${c.mid};font-size:11.5px;letter-spacing:.3px}
-th.s{background:${c.soft};color:${c.dark};border:1px solid ${c.line}}
-th .sub,.sub{font-weight:400;opacity:.8;font-size:9px}
-td{padding:5px 6px;border:1px solid #cbd5e1;text-align:center;vertical-align:middle;line-height:1.3}
-td.l{text-align:start}td.n{font-variant-numeric:tabular-nums}
-tbody.d1 td{background:#f8fafc}
-tbody tr:first-child td{border-top:1.6px solid ${c.mid}}
-td.dt{font-weight:700;color:${c.dark};white-space:nowrap}td.dt .sub{display:block;color:#64748b;font-weight:500;font-size:9.5px;opacity:1}
-td.mat{background:#fffbea}tbody.d1 td.mat{background:#fff7d6}
-tr.tot td{background:${c.soft};color:${c.dark};font-weight:700;border-top:2px solid ${c.dark};font-size:11px}
-.foot{display:flex;align-items:center;gap:12px;padding:7px 30px 10px;font-size:9.5px;color:#64748b;border-top:1px solid #e2e8f0;margin:6px 30px 0;padding-inline:0}
-.foot .c{margin:0 auto;font-weight:600;color:#334155}
-.sign{display:flex;gap:40px;margin-top:22px}.sign div{flex:1;border-top:1.3px solid #334155;padding-top:4px;font-size:10.5px;color:#334155}
-`;
+// ---------- font / logo loading ----------
+let fontB64 = null;
+async function loadFont() {
+  if (fontB64) return fontB64;
+  const buf = new Uint8Array(await (await fetch(fontUrl)).arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return (fontB64 = btoa(bin));
+}
+async function loadLogo() {
+  try {
+    const img = new Image();
+    img.src = logo;
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0);
+    return { data: c.toDataURL("image/png"), ratio: img.naturalWidth / img.naturalHeight };
+  } catch { return null; }   // no logo -> the company name alone
+}
 
-// ---------- page machinery ----------
-function makeBook(host, tone, hl, title, meta) {
-  const pages = [];
-  const styleEl = document.createElement("style");
-  styleEl.textContent = CSS(tone);
-  const newPage = (first) => {
-    const el = document.createElement("div");
-    el.className = "pg";
-    el.innerHTML = `<div class="bar"></div>
-      <div class="head"><img src="${logo}" alt=""/><div class="co"><b>${esc(COMPANY_SHORT)}</b><span>${esc(COMPANY_SUB)}</span></div>
-      <div class="ttl"><h1>${title}</h1><p>${meta}</p></div></div><div class="rule"></div>
-      <div class="body"></div>
-      <div class="foot"><span>${esc(COMPANY_SHORT)} · ${esc(COMPANY_SUB)}</span><span class="c"></span><span>${tx("generated", hl)}: ${today()}</span></div>`;
-    el.prepend(styleEl.cloneNode(true));
-    host.appendChild(el);
-    const body = el.querySelector(".body");
-    const p = { el, body, first };
-    pages.push(p);
-    return p;
+// ---------- text helpers (they need the pdf for measuring) ----------
+function makeText(pdf, face) {
+  const font = (bold) => pdf.setFont(face === "cjk" ? "NotoSC" : "helvetica", face === "cjk" ? "normal" : bold ? "bold" : "normal");
+  const w = (s) => pdf.getTextWidth(s);
+  // lines of `text` that fit into `width`: breaks at spaces and between Chinese characters; a word longer than the column is cut
+  const wrap = (text, width) => {
+    const out = [];
+    String(text ?? "").split("\n").forEach((part) => {
+      const toks = part.match(/[⺀-鿿＀-￯　-〿]|[^\s⺀-鿿＀-￯　-〿]+|\s+/g) || [""];
+      let cur = "";
+      const push = () => { out.push(cur.replace(/\s+$/, "")); cur = ""; };
+      const merged = [];
+      toks.forEach((t) => { if (merged.length && /^[（(《【“‘]$/.test(merged[merged.length - 1]) && !/^\s+$/.test(t)) merged[merged.length - 1] += t; else merged.push(t); });   // an opening bracket stays with what follows
+      merged.forEach((t) => {
+        if (/^\s+$/.test(t)) { if (cur) cur += " "; return; }
+        if (cur && /^[）)，。、：；！？》】”’,.;:]+$/.test(t)) { cur += t; return; }   // closing brackets / punctuation never start a line
+        if (w(cur + t) <= width + 0.05) { cur += t; return; }
+        if (cur) push();
+        if (w(t) <= width + 0.05) { cur = t; return; }
+        [...t].forEach((ch) => { if (w(cur + ch) > width && cur) push(); cur += ch; });   // very long word
+      });
+      push();
+    });
+    return out.length ? out : [""];
   };
-  return { pages, newPage };
-}
-const overflow = (p) => p.body.scrollHeight > p.body.clientHeight + 1;
-
-// Puts a table on the pages: `blocks` = tbody strings (one per day, never split), `foot` = totals row(s) html.
-function addTable(book, { sectionTitle, kpis, thead, blocks, foot }) {
-  let page = book.newPage(true);
-  if (kpis) page.body.insertAdjacentHTML("beforeend", kpis);
-  if (sectionTitle) page.body.insertAdjacentHTML("beforeend", `<p class="sec">${sectionTitle}</p>`);
-  const mk = () => { const t = document.createElement("table"); t.innerHTML = `<thead>${thead}</thead>`; page.body.appendChild(t); return t; };
-  let table = mk();
-  blocks.forEach((b) => {
-    table.insertAdjacentHTML("beforeend", b);
-    if (overflow(page) && table.tBodies.length > 1) {
-      table.removeChild(table.lastChild);
-      page = book.newPage(false);
-      table = mk();
-      table.insertAdjacentHTML("beforeend", b);
-    }
-  });
-  if (foot) {
-    table.insertAdjacentHTML("beforeend", `<tfoot>${foot}</tfoot>`);
-    if (overflow(page) && table.tBodies.length > 1) {   // totals row alone on a new page is ugly -> move the last day with it
-      const last = table.tBodies[table.tBodies.length - 1];
-      const keep = last.outerHTML;
-      table.removeChild(table.tFoot);
-      last.remove();
-      page = book.newPage(false);
-      table = mk();
-      table.insertAdjacentHTML("beforeend", keep);
-      table.insertAdjacentHTML("beforeend", `<tfoot>${foot}</tfoot>`);
-    }
-  }
-  return page;
-}
-function addSignatures(book, page, hl) {
-  const html = `<div class="sign"><div>${tx("prepared", hl)}</div><div>${tx("confirmed", hl)}</div><div>${tx("date", hl)}</div></div>`;
-  page.body.insertAdjacentHTML("beforeend", html);
-  if (overflow(page)) { page.body.lastChild.remove(); const p2 = book.newPage(false); p2.body.insertAdjacentHTML("beforeend", html); }
+  // narrowest width a text can be squeezed to: its longest word, or about 5 Chinese characters (one character per line is unreadable)
+  const longestToken = (text, nCjk = 5) => Math.max(0, ...String(text ?? "").split("\n").flatMap((l) => (l.match(new RegExp(`[\\u2e80-\\u9fff\\uff00-\\uffef\\u3000-\\u303f]{1,${nCjk}}|[^\\s\\u2e80-\\u9fff\\uff00-\\uffef\\u3000-\\u303f]+`,"g")) || []).map(w)));
+  const longestLine = (text) => Math.max(0, ...String(text ?? "").split("\n").map(w));
+  return { font, w, wrap, longestToken, longestLine };
 }
 
-// ---------- one production stage ----------
-function stageReport(book, st, list, { hl, repeatDate, summary, tr, periodText }) {
+// ---------- the report model (what is printed) - same data / rules as the Excel sheet ----------
+function stageModel(st, list, { hl, repeatDate, tr }) {
   const hasWeight = list.some((e) => e.lines.some((ln) => hasVal(ln.weight)));
-  const cols = [];   // indexes of `layout` that are printed
+  const idx = [];
   st.layout.forEach((it, i) => {
     if (it.t === "blank") return;
-    if (st.key === "coat" && it.t === "signer" && !list.some((e) => e.signer)) return;   // the coating sheet has a signer column (hidden there) - printed only when somebody signed
+    if (it.t === "signer" && !list.some((e) => e.signer)) return;   // an empty signer column is not printed (printed as soon as somebody signed)
     if (st.key === "blow" && it.k === "weight" && !hasWeight) return;
-    cols.push(i);
+    idx.push(i);
   });
-  const grpOf = (i) => st.groups.find((g) => i >= g.from && i <= g.to);
-
-  // heading: group row + column row (cells outside a group span both rows)
-  let r1 = "", r2 = "";
-  const done = new Set();
-  cols.forEach((i) => {
-    const g = grpOf(i), it = st.layout[i];
-    if (!g) { r1 += `<th rowspan="2">${headTxt(it, hl)}</th>`; return; }
-    if (!done.has(g)) { done.add(g); r1 += `<th class="g" colspan="${cols.filter((c) => grpOf(c) === g).length}">${headTxt(g, hl)}</th>`; }
-    r2 += `<th class="s">${headTxt(it, hl)}</th>`;
-  });
-  const thead = `<tr>${r1}</tr><tr>${r2}</tr>`;
-
   const lineKind = (it) => (it.k === "waste" || it.k === "note" ? "note" : st.lines.find((f) => f.k === it.k)?.kind);
   const isNumLine = (it) => it.t === "line" && lineKind(it) === "num";
   const isNumMat = (it) => it.t === "mat" && !st.mats.find((m) => m.k === it.k)?.text;
-  const wrapCol = (it) => it.t === "line" && ["customer", "waste", "note"].includes(it.k);
+  const head = (it) => two(it.zh, it.en, hl);
+  const grpOf = (i) => st.groups.find((g) => i >= g.from && i <= g.to);
 
-  const blocks = list.map((e, di) => {
-    // coating: glue / cross-linker / mesh sit on the row they were recorded on (e.mats._rows) - same as the Excel sheet
-    const matRows = st.key === "coat" && Array.isArray(e.mats?._rows) && e.mats._rows.length ? e.mats._rows : null;
-    const n = Math.max(e.lines.length, matRows ? Math.max(...matRows.map((x) => x.i)) + 1 : 0, 1);
-    let out = `<tbody class="${di % 2 ? "d1" : ""}">`;
-    for (let j = 0; j < n; j++) {
-      const ln = e.lines[j] || {};
-      out += "<tr>";
-      cols.forEach((i) => {
-        const it = st.layout[i];
-        if (it.t === "date") {
-          if (repeatDate) out += `<td class="dt">${esc(e.date)}<span class="sub">${esc(wk(e.date, hl))}</span></td>`;
-          else if (j === 0) out += `<td class="dt" rowspan="${n}">${esc(e.date)}<span class="sub">${esc(wk(e.date, hl))}</span></td>`;
-        } else if (it.t === "mat") {
-          if (matRows) { const v = matRows.find((x) => x.i === j)?.[it.k]; out += `<td class="mat n">${hasVal(v) ? (isNumMat(it) ? fmtN(num(v)) : esc(v)) : ""}</td>`; }
-          else if (j === 0) { const v = e.mats[it.k]; out += `<td class="mat n" rowspan="${n}">${hasVal(v) ? (isNumMat(it) ? fmtN(num(v)) : esc(v)) : ""}</td>`; }
-        } else if (it.t === "signer") {
-          if (j === 0) out += `<td rowspan="${n}">${esc(e.signer || "")}</td>`;
-        } else if (it.t === "line") {
-          const raw = ln[it.k];
-          const v = hasVal(raw) ? (isNumLine(it) && typeof raw === "number" ? fmtN(raw) : esc(tr(lineKind(it), raw))) : "";
-          out += `<td class="${isNumLine(it) ? "n" : wrapCol(it) ? "l" : ""}" ${wrapCol(it) ? "" : 'style="white-space:nowrap"'}>${v}</td>`;
-        }
-      });
-      out += "</tr>";
-    }
-    return out + "</tbody>";
-  });
-  // totals row: sums of every numeric column
-  const s = summarize(st.key, list);
-  let foot = "<tr class=\"tot\">";
-  cols.forEach((i, ci) => {
+  const cols = idx.map((i) => {
     const it = st.layout[i];
-    let v = "";
-    if (ci === 0) v = esc(tx("total", hl));
-    else if (isNumMat(it)) v = s.mats[it.k] ? fmtN(s.mats[it.k]) : "";
-    else if (isNumLine(it)) v = s.nums[it.k] ? fmtN(s.nums[it.k]) : "";
-    foot += `<td class="n">${v}</td>`;
+    const isNum = isNumLine(it) || isNumMat(it);
+    return { it, label: head(it), group: grpOf(i) || null, align: isNum ? "right" : "left", num: isNum, isDate: it.t === "date" };
   });
-  foot += "</tr>";
+  // heading groups (a group = a run of columns under one common heading)
+  const groups = [];
+  cols.forEach((c, ci) => {
+    const last = groups[groups.length - 1];
+    if (c.group && last && last.g === c.group) last.to = ci;
+    else groups.push({ g: c.group, from: ci, to: ci, label: c.group ? two(c.group.zh, c.group.en, hl) : "" });
+  });
 
-  // KPI cards (same four numbers the page shows)
-  const KL = { p_days: "days", p_rolls: "rolls", p_outMeters: "outMeters", p_matKg: "matKg", p_rawMeters: "rawMeters", p_tubes: "tubes" };
-  const kpis = `<div class="kpis">${st.stats.map(([lab, get]) => `<div class="kpi"><small>${tx(KL[lab], hl)}</small><b>${fmtN(get(s))}</b></div>`).join("")}</div>`;
+  const blocks = list.map((e) => {
+    const matRows = st.key === "coat" && Array.isArray(e.mats?._rows) && e.mats._rows.length ? e.mats._rows : null;   // glue / mesh values sit on the row they were recorded on
+    const n = Math.max(e.lines.length, matRows ? Math.max(...matRows.map((x) => x.i)) + 1 : 0, 1);
+    const dateTxt = `${e.date}\n${wk(e.date, hl)}`;
+    const rows = Array.from({ length: n }, () => cols.map(() => ""));
+    const span = {};   // column index -> text shown once, centred over the rows of the day
+    cols.forEach((c, ci) => {
+      const it = c.it;
+      if (it.t === "date") { if (repeatDate) rows.forEach((r) => { r[ci] = dateTxt; }); else span[ci] = dateTxt; }
+      else if (it.t === "mat") {
+        const fmt = (v) => (hasVal(v) ? (isNumMat(it) ? fmtN(num(v)) : String(v)) : "");
+        if (matRows) rows.forEach((r, j) => { r[ci] = fmt(matRows.find((x) => x.i === j)?.[it.k]); });
+        else span[ci] = fmt(e.mats[it.k]);
+      } else if (it.t === "signer") span[ci] = e.signer || "";
+      else if (it.t === "line") rows.forEach((r, j) => {
+        const raw = (e.lines[j] || {})[it.k];
+        r[ci] = hasVal(raw) ? (c.num && typeof raw === "number" ? fmtN(raw) : String(tr(lineKind(it), raw))) : "";
+      });
+    });
+    return { rows, span };
+  });
 
-  const last = addTable(book, { kpis, thead, blocks, foot });
-  addSignatures(book, last, hl);
+  const s = summarize(st.key, list);
+  const totals = cols.map((c, ci) => {
+    if (ci === 0) return tx("total", hl);
+    if (isNumMat(c.it)) return s.mats[c.it.k] ? fmtN(s.mats[c.it.k]) : "";
+    if (isNumLine(c.it)) return s.nums[c.it.k] ? fmtN(s.nums[c.it.k]) : "";
+    return "";
+  });
+  const stats = st.stats.map(([lab, get]) => [tx(KL[lab], hl), fmtN(get(s))]);
+  return { cols, groups, blocks, totals, stats };
 }
 
-// ---------- daily summary (like the Excel summary sheet) ----------
-function summaryReport(book, picked, order, hl) {
+function summaryModel(picked, order, hl) {
   const days = [...new Set(picked.map((e) => e.date))].sort();
-  const cols = [];
-  order.forEach((k) => STAGES[k].sumCols.forEach(([lab, get]) => cols.push({ k, lab, get })));
-  const KL = { p_rolls: "rolls", p_outMeters: "outMeters", p_matKg: "matKg", p_rawMeters: "rawMeters", p_tubes: "tubes" };
-  const r1 = `<th rowspan="2">${tx("date", hl)}</th>` + order.map((k) => `<th class="g" colspan="${STAGES[k].sumCols.length}">${two(TITLE[k][0].replace("表", ""), STAGES[k].en, hl)}</th>`).join("");
-  const r2 = cols.map((c) => `<th class="s">${tx(KL[c.lab], hl)}</th>`).join("");
-  const val = (c, d) => { const es = picked.filter((e) => e.stage === c.k && e.date === d); return es.length ? c.get(summarize(c.k, es)) : 0; };
-  const blocks = days.map((d, i) => `<tbody class="${i % 2 ? "d1" : ""}"><tr><td class="dt">${esc(d)}<span class="sub">${esc(wk(d, hl))}</span></td>${cols.map((c) => `<td class="n">${val(c, d) ? fmtN(val(c, d)) : ""}</td>`).join("")}</tr></tbody>`);
-  const foot = `<tr class="tot"><td>${tx("total", hl)}</td>${cols.map((c) => `<td class="n">${fmtN(days.reduce((s, d) => s + val(c, d), 0))}</td>`).join("")}</tr>`;
-  addTable(book, { sectionTitle: tx("summary", hl), thead: `<tr>${r1}</tr><tr>${r2}</tr>`, blocks, foot });
+  const cols = [{ label: tx("date", hl), group: null, align: "left", num: false, isDate: true }];
+  const groups = [{ g: null, from: 0, to: 0, label: "" }];
+  const items = [];
+  order.forEach((k) => {
+    const from = cols.length;
+    STAGES[k].sumCols.forEach(([lab, get]) => { cols.push({ label: tx(KL[lab], hl), group: k, align: "right", num: true }); items.push({ k, get }); });
+    groups.push({ g: k, from, to: cols.length - 1, label: two(TITLE[k][0].replace("表", ""), STAGES[k].en, hl) });
+  });
+  const val = (it, d) => { const es = picked.filter((e) => e.stage === it.k && e.date === d); return es.length ? it.get(summarize(it.k, es)) : 0; };
+  const blocks = days.map((d) => ({ rows: [[`${d}\n${wk(d, hl)}`, ...items.map((it) => (val(it, d) ? fmtN(val(it, d)) : ""))]], span: {} }));
+  const totals = [tx("total", hl), ...items.map((it) => fmtN(days.reduce((s, d) => s + val(it, d), 0)))];
+  return { cols, groups, blocks, totals, stats: [] };
 }
 
-const waitImages = (root) => Promise.all([...root.querySelectorAll("img")].map((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = im.onerror = r; }))));
+// ---------- drawing ----------
+const colour = (pdf, kind, c) => (kind === "text" ? pdf.setTextColor(...c) : kind === "fill" ? pdf.setFillColor(...c) : pdf.setDrawColor(...c));
+
+// Draws one report (title block + table over as many pages as needed). Returns nothing; pages are counted by the caller.
+function drawReport(pdf, tt, ctx, { title, meta, model, signatures }) {
+  const { hl, logoImg } = ctx;
+  const AV = PW - MX * 2;
+  const { cols, groups, blocks, totals, stats } = model;
+  let page = 0, y = 0;
+
+  // ---- column widths: as narrow as the content allows, the leftover space shared out by need; the font shrinks only if it cannot fit otherwise ----
+  let fs = 8.5, widths = [];
+  const PAD = 5;
+  for (; fs >= 6.5; fs -= 0.5) {
+    tt.font(true); pdf.setFontSize(fs);
+    const min = [], hmin = [], pref = [];
+    cols.forEach((c, ci) => {
+      tt.font(true);
+      let hm = tt.longestToken(c.label, 2), mn = tt.longestToken(c.label), pf = Math.max(mn, Math.min(tt.longestLine(c.label), 64));   // a heading may wrap onto 2-3 lines, so it does not claim the width of its full text
+      tt.font(false);
+      const cells = [totals[ci]];
+      blocks.forEach((b) => { b.rows.forEach((r) => cells.push(r[ci])); if (b.span[ci] != null) cells.push(b.span[ci]); });
+      cells.forEach((t) => { if (!t) return; hm = Math.max(hm, Math.min(tt.longestToken(t, 2), 70)); mn = Math.max(mn, Math.min(tt.longestToken(t), 70)); pf = Math.max(pf, Math.min(tt.longestLine(t), 130)); });
+      hmin.push(hm + PAD * 2); min.push(mn + PAD * 2); pref.push(Math.max(mn, pf) + PAD * 2);
+    });
+    const sMin = min.reduce((a, b) => a + b, 0), sPref = pref.reduce((a, b) => a + b, 0);
+    const roomy = sPref <= AV || (AV - sMin) / (sPref - sMin) >= 0.6;   // the largest font that leaves the columns comfortable
+    if ((sMin > AV || !roomy) && fs > 6.5) continue;
+    if (sMin > AV) { const sH = hmin.reduce((a, b) => a + b, 0), k2 = Math.max(0, Math.min(1, (AV - sH) / Math.max(1, sMin - sH))); widths = hmin.map((h, i) => h + (min[i] - h) * k2); }   // too many columns even at the smallest font: squeeze towards the hard minimum (longest word / 2 Chinese characters)
+    else if (sPref <= AV) { const extra = (AV - sPref) / sPref; widths = pref.map((p) => p + p * extra); }
+    else { const k = Math.max(0, Math.min(1, (AV - sMin) / (sPref - sMin))); widths = min.map((m, i) => m + (pref[i] - m) * k); }
+    const scale = AV / widths.reduce((a, b) => a + b, 0);   // (only matters in the last, smallest-font round)
+    widths = widths.map((x) => x * scale);
+    break;
+  }
+  const xs = widths.reduce((acc, w, i) => (acc.push(i ? acc[i - 1] + widths[i - 1] : MX), acc), []);
+  const LH = fs * 1.32, PADY = 3.2;
+
+  // ---- page furniture ----
+  const startPage = () => {
+    if (page++ || ctx.pages > 0) pdf.addPage("a4", "landscape");
+    ctx.pages++;
+    y = MT;
+    if (page === 1) {
+      // company line + date, then the title block
+      let x = MX;
+      if (logoImg) { const h = 24; pdf.addImage(logoImg.data, "PNG", x, y - 4, h * logoImg.ratio, h); x += h * logoImg.ratio + 8; }
+      tt.font(true); pdf.setFontSize(10.5); colour(pdf, "text", INK); pdf.text(COMPANY_SHORT, x, y + 2, { baseline: "top" });
+      tt.font(false); pdf.setFontSize(7.5); colour(pdf, "text", MUTED); pdf.text(COMPANY_SUB, x, y + 15, { baseline: "top" });
+      pdf.setFontSize(8); pdf.text(`${tx("generated", hl)}: ${today()}`, PW - MX, y + 2, { align: "right", baseline: "top" });
+      y += 38;
+      tt.font(true); pdf.setFontSize(19); colour(pdf, "text", ACCENT); pdf.text(title, MX, y, { baseline: "top" });
+      y += 27;
+      tt.font(false); pdf.setFontSize(9); colour(pdf, "text", MUTED);
+      let mx = MX;
+      meta.forEach(([lab, val], i) => {
+        const a = `${lab}: `;
+        tt.font(false); colour(pdf, "text", MUTED); pdf.text(a, mx, y, { baseline: "top" }); mx += tt.w(a);
+        tt.font(true); colour(pdf, "text", INK); pdf.text(val, mx, y, { baseline: "top" }); mx += tt.w(val) + (i < meta.length - 1 ? 22 : 0);
+        tt.font(false);
+      });
+      y += 17;
+      if (stats.length) {
+        // key figures: small caption above a large value, separated by thin rules
+        const bw = Math.min(150, AV / stats.length);
+        stats.forEach(([lab, val], i) => {
+          const x = MX + i * bw;
+          if (i) { colour(pdf, "draw", RULE); pdf.setLineWidth(0.6); pdf.line(x - 10, y + 1, x - 10, y + 30); }
+          tt.font(false); pdf.setFontSize(7.5); colour(pdf, "text", MUTED); pdf.text(lab, x, y, { baseline: "top" });
+          tt.font(true); pdf.setFontSize(15); colour(pdf, "text", INK); pdf.text(val, x, y + 11, { baseline: "top" });
+        });
+        y += 40;
+      }
+      colour(pdf, "draw", ACCENT); pdf.setLineWidth(1.2); pdf.line(MX, y, MX + AV, y);
+      y += 8;
+    } else {
+      tt.font(true); pdf.setFontSize(9); colour(pdf, "text", ACCENT); pdf.text(title, MX, y, { baseline: "top" });
+      tt.font(false); pdf.setFontSize(8); colour(pdf, "text", MUTED); pdf.text(`${COMPANY_SHORT}`, PW - MX, y + 1, { align: "right", baseline: "top" });
+      y += 16;
+      colour(pdf, "draw", ACCENT); pdf.setLineWidth(0.8); pdf.line(MX, y, MX + AV, y);
+      y += 6;
+    }
+    drawHead();
+  };
+
+  // ---- table heading: group row + column row; cells outside a group span both rows ----
+  const drawHead = () => {
+    tt.font(true); pdf.setFontSize(fs);
+    const hasGroups = groups.some((g) => g.g);
+    const gl = (g) => tt.wrap(g.label, xs[g.to] + widths[g.to] - xs[g.from] - PAD * 2);
+    const h1 = hasGroups ? Math.max(...groups.filter((g) => g.g).map((g) => gl(g).length)) * LH + PADY * 2 : 0;
+    const cl = cols.map((c, ci) => tt.wrap(c.label, widths[ci] - PAD * 2));
+    const h2 = Math.max(...cols.map((c, ci) => (c.group || !hasGroups ? cl[ci].length * LH + PADY * 2 : 0)), LH + PADY * 2);
+    const hTot = h1 + h2;
+    colour(pdf, "fill", SOFT); pdf.rect(MX, y, AV, hTot, "F");
+    colour(pdf, "text", ACCENT);
+    groups.forEach((g) => {
+      if (!g.g) return;
+      const gx = xs[g.from], gw = xs[g.to] + widths[g.to] - gx;
+      gl(g).forEach((ln, li) => pdf.text(ln, gx + gw / 2, y + PADY + li * LH, { align: "center", baseline: "top" }));
+      colour(pdf, "draw", RULE); pdf.setLineWidth(0.6); pdf.line(gx + 2, y + h1, gx + gw - 2, y + h1);
+      colour(pdf, "text", ACCENT);
+    });
+    cols.forEach((c, ci) => {
+      const lines = cl[ci];
+      const inGroup = c.group && hasGroups;
+      const top = inGroup ? y + h1 : y, h = inGroup ? h2 : hTot;
+      const ty = top + (h - lines.length * LH) / 2 + (LH - fs) / 2 - 0.5;
+      lines.forEach((ln, li) => {
+        if (c.align === "right") pdf.text(ln, xs[ci] + widths[ci] - PAD, ty + li * LH, { align: "right", baseline: "top" });
+        else pdf.text(ln, xs[ci] + PAD, ty + li * LH, { baseline: "top" });
+      });
+    });
+    colour(pdf, "draw", GRID); pdf.setLineWidth(0.6);
+    for (let ci = 0; ci <= cols.length; ci++) {
+      const x = ci < cols.length ? xs[ci] : MX + AV;
+      const inside = hasGroups && ci > 0 && ci < cols.length && cols[ci].group && cols[ci - 1].group && cols[ci].group === cols[ci - 1].group;   // inside a group only the lower heading row is divided
+      pdf.line(x, inside ? y + h1 : y, x, y + hTot);
+    }
+    pdf.setLineWidth(0.6); pdf.line(MX, y, MX + AV, y);
+    colour(pdf, "draw", ACCENT); pdf.setLineWidth(1); pdf.line(MX, y + hTot, MX + AV, y + hTot);
+    y += hTot;
+  };
+
+  const LIM = () => PH - MB;
+  const cellLines = (t, ci) => (t ? tt.wrap(t, widths[ci] - PAD * 2) : []);
+  const drawCell = (txt, ci, top, h, { vcenter = true, bold = false } = {}) => {
+    const c = cols[ci];
+    const lines = cellLines(txt, ci);
+    if (!lines.length) return;
+    const ty = (vcenter ? top + (h - lines.length * LH) / 2 : top + PADY) + (LH - fs) / 2 - 0.5;
+    lines.forEach((ln, li) => {
+      const isWk = c.isDate && li > 0;   // weekday under the date: smaller and grey
+      tt.font(bold || (c.isDate && !isWk)); pdf.setFontSize(isWk ? fs - 1 : fs); colour(pdf, "text", isWk ? MUTED : INK);
+      if (c.align === "right") pdf.text(ln, xs[ci] + widths[ci] - PAD, ty + li * LH, { align: "right", baseline: "top" });
+      else pdf.text(ln, xs[ci] + PAD, ty + li * LH, { baseline: "top" });
+    });
+    pdf.setFontSize(fs);
+  };
+
+  // one day = one block of rows; it is kept together on a page when it fits on one
+  const measure = (b) => {
+    tt.font(false); pdf.setFontSize(fs);
+    const hs = b.rows.map((r) => Math.max(LH + PADY * 2, ...r.map((t, ci) => cellLines(t, ci).length * LH + PADY * 2)));
+    Object.entries(b.span).forEach(([ci, t]) => {
+      const need = cellLines(t, +ci).length * LH + PADY * 2;
+      const have = hs.reduce((a, b2) => a + b2, 0);
+      if (need > have) hs[hs.length - 1] += need - have;
+    });
+    return hs;
+  };
+  // vertical borders between all columns (and the outer left / right edge)
+  const vlines = (y1, y2) => {
+    colour(pdf, "draw", GRID); pdf.setLineWidth(0.6);
+    for (let ci = 0; ci <= cols.length; ci++) { const x = ci < cols.length ? xs[ci] : MX + AV; pdf.line(x, y1, x, y2); }
+  };
+  const drawRows = (b, hs, from, to) => {
+    const top = y;
+    let yy = y;
+    for (let j = from; j < to; j++) {
+      b.rows[j].forEach((t, ci) => { if (t) drawCell(t, ci, yy, hs[j]); });
+      yy += hs[j];
+      if (j < to - 1) {   // thin line between the rows of one day (not through the cells that span the whole day)
+        colour(pdf, "draw", RULE); pdf.setLineWidth(0.5);
+        cols.forEach((_, ci) => { if (b.span[ci] == null) pdf.line(xs[ci], yy, xs[ci] + widths[ci], yy); });
+      }
+    }
+    vlines(top, yy);
+    if (from === 0) Object.entries(b.span).forEach(([ci, t]) => drawCell(t, +ci, top, hs.slice(from, to).reduce((a, b2) => a + b2, 0)));
+    colour(pdf, "draw", GRID); pdf.setLineWidth(0.7); pdf.line(MX, yy, MX + AV, yy);   // end of the day
+    y = yy;
+  };
+
+  startPage();
+  const TH = LH + PADY * 2 + 2;   // height of the totals row
+  blocks.forEach((b, bi) => {
+    const hs = measure(b);
+    const total = hs.reduce((a, c) => a + c, 0);
+    const keep = bi === blocks.length - 1 ? TH : 0;   // the last day always has room for the totals row below it (never a totals row alone on a page)
+    if (y + total + keep <= LIM()) { drawRows(b, hs, 0, hs.length); return; }
+    if (total <= LIM() - MT - 40) { startPage(); drawRows(b, hs, 0, hs.length); return; }   // fits on a fresh page -> never split a day
+    // a very long day: split between its rows
+    let j = 0;
+    while (j < hs.length) {
+      let k = j, acc = 0;
+      while (k < hs.length && y + acc + hs[k] <= LIM()) { acc += hs[k]; k++; }
+      if (k === j) { startPage(); continue; }
+      drawRows(b, hs, j, k);
+      j = k;
+      if (j < hs.length) startPage();
+    }
+  });
+
+  // ---- totals row ----
+  tt.font(true); pdf.setFontSize(fs);
+  const th = TH;
+  if (y + th > LIM()) startPage();
+  colour(pdf, "fill", SOFT); pdf.rect(MX, y, AV, th, "F");
+  colour(pdf, "draw", ACCENT); pdf.setLineWidth(1); pdf.line(MX, y, MX + AV, y); pdf.line(MX, y + th, MX + AV, y + th);
+  totals.forEach((t, ci) => {
+    if (!t) return;
+    tt.font(true); pdf.setFontSize(fs); colour(pdf, "text", ACCENT);
+    const ty = y + (th - fs) / 2 - 0.5;
+    if (cols[ci].align === "right") pdf.text(t, xs[ci] + widths[ci] - PAD, ty, { align: "right", baseline: "top" });
+    else pdf.text(t, xs[ci] + PAD, ty, { baseline: "top" });
+  });
+  vlines(y, y + th);
+  y += th;
+
+  // ---- signature lines (stage reports) ----
+  if (signatures) {
+    if (y + 70 > LIM()) startPage();
+    y += 34;
+    const sw = (AV - 80) / 3;
+    [tx("prepared", hl), tx("confirmed", hl), tx("date", hl)].forEach((lab, i) => {
+      const x = MX + i * (sw + 40);
+      colour(pdf, "draw", INK); pdf.setLineWidth(0.7); pdf.line(x, y, x + sw, y);
+      tt.font(false); pdf.setFontSize(8); colour(pdf, "text", MUTED); pdf.text(lab, x, y + 4, { baseline: "top" });
+    });
+  }
+}
 
 // opts: { entries, stages, from, to, repeatDate, summary, headerLang: "zh" | "en" | "both", customers }
 export async function exportProductionPdf({ entries, stages, from, to, repeatDate = false, summary = false, headerLang = "en", customers = [] }) {
   const hl = headerLang;
   const picked = pickEntries(entries, { stages, from, to });
   const order = STAGE_KEYS.filter((k) => stages.includes(k));
-  const host = document.createElement("div");
-  host.style.cssText = `position:fixed;left:-20000px;top:0;width:${PW}px;background:#fff`;
-  document.body.appendChild(host);
-  try {
-    const periodText = !from && !to ? tx("allDates", hl) : from && from === to ? from : `${from || "…"}  →  ${to || "…"}`;
-    const groups = [];   // [{ book, pages }]
-    order.forEach((k) => {
-      const st = STAGES[k];
-      const list = picked.filter((e) => e.stage === k);
-      if (!list.length) return;
-      const rows = list.reduce((s, e) => s + Math.max(e.lines.length, 1), 0);
-      const t = TITLE[k];
-      const title = hl === "en" ? t[1] : hl === "both" ? `${t[0]} · ${t[1]}` : t[0];
-      const meta = `${tx("period", hl)}: <b>${periodText}</b> &nbsp;·&nbsp; ${tx("days", hl)}: <b>${new Set(list.map((e) => e.date)).size}</b> &nbsp;·&nbsp; ${tx("rows", hl)}: <b>${rows}</b>`;
-      const book = makeBook(host, TONE[k], hl, title, meta);
-      stageReport(book, st, list, { hl, repeatDate, summary, tr: makeTranslator(hl, customers, k), periodText });
-      groups.push(book);
-    });
-    if (summary && picked.length) {
-      const book = makeBook(host, TONE[order[0]], hl, tx("report", hl), `${tx("period", hl)}: <b>${periodText}</b>`);
-      summaryReport(book, picked, order, hl);
-      groups.push(book);
-    }
-    const all = groups.flatMap((g) => g.pages);
-    all.forEach((p, i) => { p.el.querySelector(".foot .c").textContent = hl === "en" ? `Page ${i + 1} of ${all.length}` : hl === "both" ? `第 ${i + 1} 页 / Page ${i + 1} of ${all.length}` : `第 ${i + 1} 页 / 共 ${all.length} 页`; });
-    await document.fonts?.ready;
-    await waitImages(host);
+  const periodText = !from && !to ? tx("allDates", hl) : from && from === to ? from : `${from || "…"} – ${to || "…"}`;
 
-    const pdf = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape", compress: true });
-    const w = pdf.internal.pageSize.getWidth(), h = pdf.internal.pageSize.getHeight();
-    for (let i = 0; i < all.length; i++) {
-      const canvas = await html2canvas(all[i].el, { scale: 2, backgroundColor: "#ffffff", useCORS: true, width: PW, height: PH, windowWidth: PW });
-      if (i) pdf.addPage("a4", "landscape");
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.93), "JPEG", 0, 0, w, h, undefined, "FAST");
-    }
-    pdf.setProperties({ title: `${COMPANY_SHORT} - Production`, author: COMPANY_SHORT });
-    pdf.save(exportFileName({ stages, from, to }).replace(/\.xlsx$/, ".pdf"));
-  } finally {
-    host.remove();
+  // 1) what is printed (strings only)
+  const reports = [];
+  order.forEach((k) => {
+    const list = picked.filter((e) => e.stage === k);
+    if (!list.length) return;
+    const t = TITLE[k];
+    const rows = list.reduce((s, e) => s + Math.max(e.lines.length, 1), 0);
+    reports.push({
+      title: hl === "en" ? t[1] : hl === "both" ? `${t[0]}  ${t[1]}` : t[0],
+      meta: [[tx("period", hl), periodText], [tx("days", hl), String(new Set(list.map((e) => e.date)).size)], [tx("rows", hl), String(rows)]],
+      model: stageModel(STAGES[k], list, { hl, repeatDate, tr: makeTranslator(hl, customers, k) }),
+      signatures: true,
+    });
+  });
+  if (summary && picked.length) {
+    reports.push({ title: `${tx("report", hl)} – ${tx("summary", hl)}`, meta: [[tx("period", hl), periodText]], model: summaryModel(picked, order, hl), signatures: false });
   }
+  if (!reports.length) return;
+
+  // 2) font: Helvetica for pure English; the Chinese font when the report or its data has Chinese text
+  const allText = JSON.stringify(reports);
+  const cjk = hl !== "en" || CJK_RE.test(allText);
+  const pdf = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape", compress: true });
+  if (cjk) {
+    pdf.addFileToVFS("NotoSansSC-Regular.ttf", await loadFont());
+    pdf.addFont("NotoSansSC-Regular.ttf", "NotoSC", "normal", "normal", "Identity-H");
+  }
+  const tt = makeText(pdf, cjk ? "cjk" : "latin");
+  const logoImg = await loadLogo();
+
+  // 3) draw
+  const ctx = { hl, logoImg, pages: 0 };
+  reports.forEach((r) => drawReport(pdf, tt, ctx, r));
+
+  // 4) footer on every page: company, page x of y
+  const total = pdf.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    pdf.setPage(i);
+    colour(pdf, "draw", FAINT); pdf.setLineWidth(0.6); pdf.line(MX, PH - 28, PW - MX, PH - 28);
+    tt.font(false); pdf.setFontSize(8); colour(pdf, "text", MUTED);
+    pdf.text(`${COMPANY_SHORT} · ${COMPANY_SUB}`, MX, PH - 22, { baseline: "top" });
+    pdf.text(hl === "en" ? `Page ${i} of ${total}` : hl === "both" ? `第 ${i} 页 / Page ${i} of ${total}` : `第 ${i} 页 / 共 ${total} 页`, PW - MX, PH - 22, { align: "right", baseline: "top" });
+  }
+  pdf.setProperties({ title: `${COMPANY_SHORT} - Production`, author: COMPANY_SHORT });
+  pdf.save(exportFileName({ stages, from, to }).replace(/\.xlsx$/, ".pdf"));
 }

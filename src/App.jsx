@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X, Upload } from "lucide-react";
 import { useAuth } from "./lib/auth";
 import { useI18n } from "./lib/i18n";
 import { fetchDeliveries, fetchCustomers, saveDelivery, deleteDelivery, deleteDeliveries } from "./lib/api";
@@ -29,7 +29,7 @@ import { countNewFiles } from "./lib/filesApi";
 import Modal from "./components/Modal";
 import PageBanner from "./components/SectionArt";
 
-const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], files: ["navFiles", "filesSub"], contacts: ["navContacts", "contactsSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"], import: ["navImport", "importSub"] };
+const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], files: ["navFiles", "filesSub"], contacts: ["navContacts", "contactsSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"] };
 const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 export default function App() {
@@ -107,7 +107,7 @@ export default function App() {
   const doPdf = download(exportPdf);
 
   // a page the role may not open falls back to deliveries
-  const allowed = ["users", "backup"].includes(page) ? role === "owner" : page === "import" ? ["owner", "admin"].includes(role) : ["production", "files", "contacts"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
+  const allowed = ["users", "backup"].includes(page) ? role === "owner" : ["production", "files", "contacts"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
   const current = allowed ? page : "deliveries";
   const [title, sub] = TITLES[current];
 
@@ -116,6 +116,9 @@ export default function App() {
       {/* page banner: title + the animated scene of the section (production and reports draw their own, because the scene follows the tab) */}
       {!["production", "reports"].includes(current) && (
         <PageBanner art={current} title={t(title)} sub={t(sub)} actionsClass="hidden lg:flex">
+          {current === "deliveries" && canDelete && (
+            <button onClick={() => setModal({ type: "import" })} className="flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"><Upload size={18} />{t("navImport")}</button>
+          )}
           {current === "deliveries" && (
             <button onClick={newDelivery} className="flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-amber-300"><Plus size={18} />{t("newDelivery")}</button>
           )}
@@ -124,9 +127,14 @@ export default function App() {
 
       {msg && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{msg}</div>}
 
-      {loading && ["deliveries", "reports", "customers", "import"].includes(current) && <PageLoader />}
+      {loading && ["deliveries", "reports", "customers"].includes(current) && <PageLoader />}
       {!loading && current === "deliveries" && (
         <>
+          {canDelete && (
+            <div className="mb-3 flex justify-end lg:hidden">
+              <button onClick={() => setModal({ type: "import" })} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Upload size={16} />{t("navImport")}</button>
+            </div>
+          )}
           <Stats list={filtered} caption={periodLabel(filters, t, m)} />
           <div className={card}>
             <Filters value={filters} onChange={setFilters} customers={customers} list={list} />
@@ -159,7 +167,6 @@ export default function App() {
       )}
       {!loading && current === "reports" && <Reports list={list} label={label} customers={customers} />}
       {!loading && current === "customers" && <div className={card}><CustomersManager customers={customers} list={list} canDelete={canDelete} onChanged={reload} /></div>}
-      {!loading && current === "import" && <ImportPage list={list} customers={customers} onSaved={reload} />}
       {current === "production" && <ProductionPage role={role} customers={customers} onCustomersChanged={reload} />}
       {current === "files" && <FilesPage onChanged={refreshFiles} />}
       {current === "contacts" && <ContactsPage customers={customers} onCustomersChanged={reload} />}
@@ -169,6 +176,13 @@ export default function App() {
       {modal?.type === "form" && (
         <Modal size="max-w-4xl" title={isNew ? t("newDelivery") : t("editTitle")} subtitle={modal.delivery.orderNo} onClose={close}>
           <DeliveryForm initial={modal.delivery} onSave={save} onCancel={close} customers={customers} />
+        </Modal>
+      )}
+      {modal?.type === "import" && canDelete && (
+        <Modal size="max-w-6xl" title={t("navImport")} subtitle={t("importSub")} onClose={close}>
+          <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-3 sm:p-6">
+            <ImportPage list={list} customers={customers} onSaved={reload} />
+          </div>
         </Modal>
       )}
       {modal?.type === "view" && (

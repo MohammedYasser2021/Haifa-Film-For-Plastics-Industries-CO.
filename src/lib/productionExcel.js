@@ -68,6 +68,10 @@ const textLines = (text, width, fs) => {
   return total;
 };
 
+// ---- automatic column widths: widest heading line / widest cell text of each column, within [MIN_W, MAX_*] (Excel units at the sheet font) ----
+const MIN_W = 8, MAX_HEAD_W = 36, MAX_BODY_W = 40, PAD_W = 2.5;
+const textW = (text, fs, bold) => Math.max(0, ...String(text ?? "").split("\n").map((ln) => [...ln].reduce((x, ch) => x + charW(ch, fs), 0))) * (bold ? 1.08 : 1);
+
 const TOTAL_MARK = "合计 Total";   // first cell of the totals row; the importer skips such a row
 const utc = (iso) => new Date(`${iso}T00:00:00Z`);
 const byDate = (a, b) => a.date.localeCompare(b.date) || STAGE_KEYS.indexOf(a.stage) - STAGE_KEYS.indexOf(b.stage);
@@ -112,18 +116,7 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
   const ws = wb.addWorksheet(sheetName);
   const n = st.layout.length;
   // Bigger (unified) font + English / bilingual text are wider than the original Chinese 10 pt sheet: printing sheet columns get more room so nothing is cut
-  const enTxt = headerLang !== "zh";
-  const W = SP.widths.map((w, i) => {
-    if (st.key !== "print") return w;
-    const it = st.layout[i];
-    if (i === 0) return Math.max(w, 9);
-    if (it.t === "mat") return Math.max(w, enTxt ? 13.5 : 11);
-    if (it.k === "rawType" || it.k === "outType") return Math.max(w, enTxt ? 26 : 17);
-    if (it.k === "rawSpec") return Math.max(w, enTxt ? 24 : 20);        // Specifications (Width x Thickness x Roll Length) / Raw Film Specifications
-    if (it.k === "outSpec") return Math.max(w, enTxt ? 26 : 22);     // Output Product Specifications
-    if (it.k === "waste") return Math.max(w, enTxt ? 26 : 24);
-    return w;
-  });
+  let W = SP.widths.slice();   // replaced by the automatic widths once the data rows are written (see "column widths" below)
   const inGroup = (i) => st.groups.find((g) => i >= g.from && i <= g.to);
 
   // ---- two header rows: every cell takes its style from the original sheet; zh texts are the original texts ----
@@ -146,20 +139,9 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
   for (let c = 0; c < n; c++) { applyStyle(ws.getCell(1, c + 1), SP.head[0][c], { fs: FS.head1, own }); applyStyle(ws.getCell(2, c + 1), SP.head[1][c], { fs: FS.head2, own }); }
   st.layout.forEach((it, i) => { if (!inGroup(i)) ws.mergeCells(1, i + 1, 2, i + 1); });
   st.groups.forEach((g) => ws.mergeCells(1, g.from + 1, 1, g.to + 1));
-  // heading heights: enough lines for the longest wrapped heading at the unified font (English / bilingual headings are longer than the Chinese ones)
-  const h1 = headerLang === "both" ? 40 : Math.max(SP.headH[0], 26);
-  ws.getRow(1).height = st.key === "coat" && headerLang !== "both" ? SP.headH[0] : h1;
-  let need2 = Math.max(SP.headH[1], headerLang === "both" ? 52 : 0);
-  const hiddenCol = (i) => st.key === "coat" && (st.layout[i].t === "blank" || (st.layout[i].t === "signer" && !list.some((e) => e.signer)));   // columns the original hides
-  st.layout.forEach((it, i) => {
-    if (st.key === "coat" && (headerLang === "zh" || hiddenCol(i))) return;   // the original heights (30 / 47.25) are kept for the original headings
-    if (inGroup(i)) need2 = Math.max(need2, textLines(ws.getCell(2, i + 1).value, W[i], FS.head2) * FS.head2 * LH + 6);
-    else need2 = Math.max(need2, textLines(ws.getCell(1, i + 1).value, W[i], FS.head1) * FS.head1 * LH + 6 - h1);   // merged over both rows
-  });
-  ws.getRow(2).height = need2;
-
   // ---- data rows: one block of rows per day; date / materials / signer only on first row of the day ----
   let row = 3;
+  const bodyRows = [];   // { row, txts } - heights are set once the automatic column widths are known
   list.forEach((e) => {
     // coating: glue / cross-linker / mesh keep the ROW they were written on (e.mats._rows = [{ i: row index in the day, glue105, glue108, xlink, mesh }]);
     // days saved without row detail (typed in the form) show the day's values on the first row, as before
@@ -168,7 +150,7 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     for (let j = 0; j < count; j++) {
       const ln = e.lines[j] || {};
       const isFirst = j === 0;
-      let need = 1;
+      const txts = [];
       st.layout.forEach((it, i) => {
         const cell = ws.getCell(row, i + 1);
         let v = null;
@@ -185,9 +167,9 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
         }
         cell.value = v;   // blank columns intentionally left empty
         applyStyle(cell, SP.body[i], { fs: FS.body, wrap: st.key === "coat" ? false : true, own });   // wrap: long text goes to a 2nd line inside the cell instead of running into the next cell / out of the table (coating: no wrap, like the original)
-        if (v != null && typeof v !== "number") need = Math.max(need, textLines(v, W[i], FS.body));
+        if (v != null) txts[i] = String(v);
       });
-      ws.getRow(row).height = st.key === "coat" ? SP.rowH : Math.max(SP.rowH, Math.ceil(need * FS.body * LH + 5));   // coating: 30 pt on every row, exactly like the original
+      bodyRows.push({ row, txts });
       row++;
     }
   });
@@ -258,8 +240,47 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     ws.headerFooter = { oddHeader: `&C${hd}`, oddFooter: `&C${ft}` };
   }
 
-  // ---- column widths, page setup and view: from the original workbook ----
+  // ---- column widths, page setup and view ----
+  // automatic widths: the full heading (longest line) and the widest cell text, never below MIN_W, never above the caps (longer text wraps).
+  // A group heading (merged over several columns) only has to fit into the SUM of its columns - the missing width is shared out.
+  {
+    const w = st.layout.map((it, i) => {
+      const g = inGroup(i);
+      const head = g ? ws.getCell(2, i + 1).value : ws.getCell(1, i + 1).value;
+      const hw = Math.min(MAX_HEAD_W, textW(head, FS.head2, true) + PAD_W);
+      const bw = Math.min(MAX_BODY_W, Math.max(0, ...bodyRows.map((r) => (r.txts[i] ? textW(r.txts[i], FS.body) : 0))) + PAD_W);
+      return Math.max(i === 0 ? 9 : MIN_W, hw, bw);
+    });
+    st.groups.forEach((g) => {
+      const need = textW(ws.getCell(1, g.from + 1).value, FS.head1, true) + PAD_W;
+      const have = w.slice(g.from, g.to + 1).reduce((a, b) => a + b, 0);
+      if (need > have) for (let i = g.from; i <= g.to; i++) w[i] += (need - have) / (g.to - g.from + 1);
+    });
+    W = w.map((x) => Math.round(x * 10) / 10);
+  }
   for (let i = 0; i < n; i++) ws.getColumn(i + 1).width = W[i] || 9;
+  // heading heights: enough lines for the longest wrapped heading at the unified font (English / bilingual headings are longer than the Chinese ones)
+  const h1 = headerLang === "both" ? 40 : Math.max(SP.headH[0], 26);
+  ws.getRow(1).height = st.key === "coat" && headerLang !== "both" ? SP.headH[0] : h1;
+  let need2 = Math.max(SP.headH[1], headerLang === "both" ? 52 : 0);
+  const hiddenCol = (i) => st.key === "coat" && (st.layout[i].t === "blank" || (st.layout[i].t === "signer" && !list.some((e) => e.signer)));   // columns the original hides
+  st.layout.forEach((it, i) => {
+    if (st.key === "coat" && (headerLang === "zh" || hiddenCol(i))) return;   // the original heights (30 / 47.25) are kept for the original headings
+    if (inGroup(i)) need2 = Math.max(need2, textLines(ws.getCell(2, i + 1).value, W[i], FS.head2) * FS.head2 * LH + 6);
+    else need2 = Math.max(need2, textLines(ws.getCell(1, i + 1).value, W[i], FS.head1) * FS.head1 * LH + 6 - h1);   // merged over both rows
+  });
+  ws.getRow(2).height = need2;
+
+  bodyRows.forEach(({ row: r, txts }) => {
+    let need = 1;
+    txts.forEach((t, i) => {
+      if (t == null || typeof ws.getCell(r, i + 1).value === "number") return;
+      const lines = textLines(t, W[i], FS.body);
+      need = Math.max(need, lines);
+      if (st.key === "coat" && lines > 1) ws.getCell(r, i + 1).alignment = { ...ws.getCell(r, i + 1).alignment, wrapText: true };   // coating does not wrap, except text longer than the column cap
+    });
+    ws.getRow(r).height = st.key === "coat" && need === 1 ? SP.rowH : Math.max(SP.rowH, Math.ceil(need * FS.body * LH + 5));   // coating: 30 pt on every row, exactly like the original
+  });
   // blown-film sheet: the original hides the empty "原膜品规 / Grade" column and the "重量 / Weight" column (not used on the floor).
   // The weight column is only hidden while it holds no data, so nothing recorded is ever hidden.
   if (st.key === "blow") {
@@ -362,10 +383,21 @@ function addSummary(wb, picked, order, headerLang) {
       cell.alignment = { horizontal: "center", vertical: "middle" };
     }
   }
-  ws.getColumn(1).width = 13;
-  cols.forEach((_, i) => {
-    ws.getColumn(i + 2).width = 16;
+  // automatic widths: full heading of every column (stage titles must fit into the sum of their columns) and the widest value
+  const sw = [Math.max(13, textW(ws.getCell(1, 1).value, FS.body, true) + PAD_W, 10 + PAD_W)];
+  cols.forEach((c, i) => {
+    const vals = days.map((_, ri) => ws.getCell(3 + ri, i + 2).value).filter((v) => typeof v === "number").map((v) => v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
+    sw.push(Math.max(MIN_W, Math.min(MAX_HEAD_W, textW(ws.getCell(2, i + 2).value, FS.body, true) + PAD_W), ...vals.map((x) => textW(x, FS.body) + PAD_W), days.length ? textW(vals.length ? "0,000,000" : "", FS.body) + PAD_W : 0));
   });
+  let c1 = 1;
+  order.forEach((k) => {
+    const cnt = STAGES[k].sumCols.length;
+    const need = textW(ws.getCell(1, c1 + 1).value, FS.body, true) + PAD_W;
+    const have = sw.slice(c1, c1 + cnt).reduce((a, b) => a + b, 0);
+    if (need > have) for (let i = c1; i < c1 + cnt; i++) sw[i] += (need - have) / cnt;
+    c1 += cnt;
+  });
+  sw.forEach((w, i) => { ws.getColumn(i + 1).width = Math.round(w * 10) / 10; });
   ws.views = [{ state: "frozen", xSplit: 1, ySplit: 2 }];
 }
 
