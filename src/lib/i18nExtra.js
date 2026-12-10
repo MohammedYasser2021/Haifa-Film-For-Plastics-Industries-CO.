@@ -1,6 +1,5 @@
 export const extra = {
   en: {
-    fxRate: "Exchange rate on shipping day", totalEgp: "Total in EGP", fxMissing: "Enter the exchange rate to see the EGP value.", fxMissingShort: "No exchange rate",
     navContacts: "Companies", contactsSub: "Suppliers, masterbatch and other contacts from business cards. Tap to WhatsApp, call or email.",
     cx_search: "Search company, person, phone, email, address…", cx_allCountries: "All countries", cx_needsReview: "Needs review only", cx_all: "All",
     cx_count: "{0} companies", cx_guessedNote: "Some types were guessed from the business card. Open a company, choose its type and press Save to confirm it.", cx_noMatch: "No companies match.",
@@ -45,7 +44,6 @@ export const extra = {
     unpricedN: "{0} deliveries have no price (counted as 0).",
   },
   zh: {
-    fxRate: "发货当日汇率", totalEgp: "埃镑总额", fxMissing: "请输入汇率以显示埃镑金额。", fxMissingShort: "未填汇率",
     navContacts: "公司通讯录", contactsSub: "来自名片的供应商、色母粒及其他联系人。可直接 WhatsApp、拨号或发邮件。",
     cx_search: "搜索公司、联系人、电话、邮箱、地址…", cx_allCountries: "所有国家", cx_needsReview: "仅显示待确认", cx_all: "全部",
     cx_count: "共 {0} 家公司", cx_guessedNote: "部分类型是根据名片推测的。打开公司，选择类型并点击“保存”即可确认。", cx_noMatch: "没有匹配的公司。",
