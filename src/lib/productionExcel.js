@@ -32,7 +32,7 @@ const PRINT_TEXT = {
   print: { zh: ["印刷投产表", "确认人（签字）"], en: ["Printing Production Sheet", "Confirmed by (signature)"] },
   coat: { zh: ["涂布投产表", "确认人（签字）"], en: ["Coating Production Sheet", "Confirmed by (signature)"] },   // 涂布投产: header 涂布投产表, footer 确认人（签字）   // 印刷投产: header 印刷投产表, footer 确认人（签字） (no colon in the original)
 };
-// Drop-down lists of the printing sheet (data validation of G3:G185 and K3:K185 in 印刷投产).  Chinese = the original lists; English = the same entries.
+// Drop-down lists of the printing sheet (data validation of G3:G250 and K3:K250 in 印刷投产).  Chinese = the original lists; English = the same entries.
 const PRINT_LISTS = {
   rawType: { zh: ["透明膜原膜", "蓝膜原膜", "填充蓝膜原膜", "绿膜原膜", "印字膜原膜", "黑白膜原膜", "乳白膜原膜", "PVC原膜"],
              en: ["Clear White", "Blue", "Filled Blue", "Green", "Logo", "B & W", "Milky White", "PVC"] },
@@ -135,7 +135,8 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
       top.value = txt(o1, headText(it, headerLang));
     }
   });
-  const own = st.key === "coat";   // coating = copy of the head-office sheet, cell by cell
+  const exact = st.key === "print" && headerLang === "zh";   // copy of the factory's printing sheet
+  const own = st.key === "coat" || exact;   // coating = copy of the head-office sheet, cell by cell
   for (let c = 0; c < n; c++) { applyStyle(ws.getCell(1, c + 1), SP.head[0][c], { fs: FS.head1, own }); applyStyle(ws.getCell(2, c + 1), SP.head[1][c], { fs: FS.head2, own }); }
   st.layout.forEach((it, i) => { if (!inGroup(i)) ws.mergeCells(1, i + 1, 2, i + 1); });
   st.groups.forEach((g) => ws.mergeCells(1, g.from + 1, 1, g.to + 1));
@@ -146,19 +147,26 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     // coating: glue / cross-linker / mesh keep the ROW they were written on (e.mats._rows = [{ i: row index in the day, glue105, glue108, xlink, mesh }]);
     // days saved without row detail (typed in the form) show the day's values on the first row, as before
     const matRows = st.key === "coat" && Array.isArray(e.mats?._rows) && e.mats._rows.length ? e.mats._rows : null;
+    const sheet = exact && Array.isArray(e.mats?._sheet) ? e.mats._sheet : [];
+    // the numbers go back to their own rows only while they still add up to the day's values (not edited since the import)
+    const keep = sheet.length > 0 && st.mats.every((mt) => Math.abs(sheet.reduce((a, x) => a + (typeof x.v?.[mt.k] === "number" ? x.v[mt.k] : 0), 0) - num(e.mats[mt.k])) < 1e-6);
     const count = Math.max(e.lines.length, matRows ? Math.max(...matRows.map((x) => x.i)) + 1 : 0, 1);
     for (let j = 0; j < count; j++) {
       const ln = e.lines[j] || {};
+      const sr = sheet.find((x) => x.i === j);
+      for (let g = 0; g < (sr?.gap || 0); g++) { for (let c = 1; c <= n; c++) applyStyle(ws.getCell(row, c), SP.body[c - 1], { own }); bodyRows.push({ row: row++, txts: [] }); }
       const isFirst = j === 0;
       const txts = [];
       st.layout.forEach((it, i) => {
         const cell = ws.getCell(row, i + 1);
         let v = null;
         if (it.t === "date") {
-          if (isFirst || repeatDate) v = mdText(e.date);   // text "9.1", exactly like the sheet (the importer reads it back)
+          if (isFirst || repeatDate || sr?.date) v = mdText(e.date);   // text "9.1", exactly like the sheet (the importer reads it back)
         } else if (it.t === "mat") {
           if (matRows) { const rv = matRows.find((x) => x.i === j)?.[it.k]; if (hasVal(rv)) v = /^\d+(\.\d+)?$/.test(String(rv).trim()) ? Number(rv) : rv; }   // "30" typed in the mesh box -> the number 30, like the sheet
+          else if (keep) v = sr?.v?.[it.k] ?? null;
           else if (isFirst && hasVal(e.mats[it.k])) v = e.mats[it.k];
+          else if (typeof sr?.v?.[it.k] === "boolean") v = sr.v[it.k];
         } else if (it.t === "signer") {
           if (isFirst && e.signer) v = e.signer;
         } else if (it.t === "line") {
@@ -166,7 +174,9 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
           v = hasVal(ln[it.k]) ? tr(kind, ln[it.k]) : null;   // film types / customers / notes follow the language of the headings
         }
         cell.value = v;   // blank columns intentionally left empty
-        applyStyle(cell, SP.body[i], { fs: FS.body, wrap: st.key === "coat" ? false : true, own });   // wrap: long text goes to a 2nd line inside the cell instead of running into the next cell / out of the table (coating: no wrap, like the original)
+        applyStyle(cell, SP.body[i], { fs: FS.body, wrap: exact ? undefined : st.key !== "coat", own });   // wrap: long text goes to a 2nd line inside the cell instead of running into the next cell / out of the table (coating: no wrap, like the original)
+        if (sr?.big) cell.font = { ...cell.font, size: 12 };
+        if (sr?.hl?.includes(i)) cell.fill = FILL(C.yellow);
         if (v != null) txts[i] = String(v);
       });
       bodyRows.push({ row, txts });
@@ -221,7 +231,7 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     const pt = PRINT_TEXT.print, both = (i) => `${pt.zh[i]} ${pt.en[i]}`;
     const [hd, ft] = headerLang === "zh" ? pt.zh : headerLang === "en" ? pt.en : [both(0), both(1)];
     ws.headerFooter = { oddHeader: `&C${hd}`, oddFooter: `&C${ft}` };
-    const lastAll = Math.max(totals && list.length ? row : row - 1, 185);   // like the original: the lists cover the rows below the data too
+    const lastAll = Math.max(totals && list.length ? row : row - 1, 250);   // like the original: the lists cover the rows below the data too
     if (headerLang !== "both") {
       st.layout.forEach((it, i) => {
         const items = it.t === "line" ? PRINT_LISTS[it.k]?.[headerLang] : null;
@@ -258,6 +268,11 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     });
     W = w.map((x) => Math.round(x * 10) / 10);
   }
+  if (exact) W = SP.widths.map((base, i) => {   // the factory widths, widened only where a text would not fit in its cell
+    let need = base;
+    bodyRows.forEach(({ row: r, txts }) => { if (txts[i] != null) need = Math.max(need, textW(txts[i], ws.getCell(r, i + 1).font.size, false) * 1.1 + 2); });
+    return Math.round(need * 10) / 10;
+  });
   for (let i = 0; i < n; i++) ws.getColumn(i + 1).width = W[i] || 9;
   // heading heights: enough lines for the longest wrapped heading at the unified font (English / bilingual headings are longer than the Chinese ones)
   const h1 = headerLang === "both" ? 40 : Math.max(SP.headH[0], 26);
@@ -269,7 +284,7 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     if (inGroup(i)) need2 = Math.max(need2, textLines(ws.getCell(2, i + 1).value, W[i], FS.head2) * FS.head2 * LH + 6);
     else need2 = Math.max(need2, textLines(ws.getCell(1, i + 1).value, W[i], FS.head1) * FS.head1 * LH + 6 - h1);   // merged over both rows
   });
-  ws.getRow(2).height = need2;
+  ws.getRow(2).height = exact ? SP.headH[1] : need2;
 
   bodyRows.forEach(({ row: r, txts }) => {
     let need = 1;
@@ -281,6 +296,11 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
     });
     ws.getRow(r).height = st.key === "coat" && need === 1 ? SP.rowH : Math.max(SP.rowH, Math.ceil(need * FS.body * LH + 5));   // coating: 30 pt on every row, exactly like the original
   });
+  if (exact) {   // same row heights as the factory sheet, empty ruled rows down to row 250
+    bodyRows.forEach(({ row: r }) => { ws.getRow(r).height = 36; });
+    for (let r = 1; r <= row; r++) for (let c = 1; c <= n; c++) { const x = ws.getCell(r, c); x.alignment = { ...x.alignment, horizontal: "center", vertical: "middle", wrapText: true }; }
+    for (let r = ws.rowCount + 1; r <= 250; r++) { for (let c = 1; c <= n; c++) applyStyle(ws.getCell(r, c), SP.body[c - 1], { own }); ws.getRow(r).height = 27; }
+  }
   // blown-film sheet: the original hides the empty "原膜品规 / Grade" column and the "重量 / Weight" column (not used on the floor).
   // The weight column is only hidden while it holds no data, so nothing recorded is ever hidden.
   if (st.key === "blow") {
@@ -299,6 +319,7 @@ function addStageSheet(wb, st, list, { repeatDate, headerLang, totals, tr = (_k,
   ws.views = [{ zoomScale: ZOOM, zoomScaleNormal: ZOOM }];   // no frozen panes in the original
   ws.pageSetup = { ...ws.pageSetup, orientation: "landscape", paperSize: 9, scale: Math.floor(SP.scale * SP.widths.reduce((a, b) => a + b, 0) / W.reduce((a, b) => a + (b || 9), 0)) };   // wider columns (English) -> smaller scale, so the sheet still fits one page width
   ws.pageSetup.margins = SP.margins;
+  if (exact) { ws.views = [{ zoomScale: 115, zoomScaleNormal: 115 }]; ws.pageSetup.scale = Math.floor(65 * SP.widths.reduce((a, b) => a + b, 0) / W.reduce((a, b) => a + b, 0)); }
 }
 
 // one line per day, the main numbers of each selected stage side by side
@@ -495,13 +516,13 @@ export async function parseWorkbook(buffer, { year }) {
     if (!stage) return;
     const st = STAGES[stage];
     found[stage] = { rows: 0 };
-    let cur = null;
+    let cur = null, gap = 0;
     const { colOf, signerCol } = mapColumns(ws, stage);
     for (let r = 3; r <= ws.rowCount; r++) {
       const row = ws.getRow(r);
       const vals = st.layout.map((_, i) => (colOf[i] == null ? null : cellVal(row.getCell(colOf[i] + 1).value)));
       const extraSigner = signerCol == null ? null : cellVal(row.getCell(signerCol + 1).value);
-      if (vals.every((v) => !hasVal(v)) && !hasVal(extraSigner)) continue;
+      if (vals.every((v) => !hasVal(v) || v === false) && !hasVal(extraSigner)) { gap++; continue; }
       if (typeof vals[0] === "string" && (vals[0].startsWith(TOTAL_MARK) || TOTAL_ROW.test(vals[0]))) continue;   // a totals row of the sheet is never data
       const issues = [];
       const addIssue = (code, level, ...args) => issues.push({ code, level, args });
@@ -531,6 +552,21 @@ export async function parseWorkbook(buffer, { year }) {
 
       if (hasVal(extraSigner) && typeof extraSigner !== "boolean" && !e.signer) e.signer = String(extraSigner).trim();
       const line = {};
+      if (stage === "print") {   // where each value sits on the sheet: materials / ticks per row, repeated date, empty rows, yellow marks
+        const sr = { i: e.lines.length }, v = {}, hl = [];
+        st.layout.forEach((it, i) => {
+          if (colOf[i] == null) return;
+          if (it.t === "mat" && (typeof vals[i] === "boolean" || (hasVal(vals[i]) && Number.isFinite(Number(vals[i]))))) v[it.k] = typeof vals[i] === "boolean" ? vals[i] : Number(vals[i]);
+          if (row.getCell(colOf[i] + 1).fill?.fgColor?.argb === "FFFFFF00") hl.push(i);
+        });
+        if (hasVal(vals[0]) && e.lines.length) sr.date = 1;
+        if (row.getCell((colOf[6] ?? 6) + 1).font?.size === 12) sr.big = 1;
+        if (gap && (e.lines.length || entries.size > 1)) sr.gap = gap;
+        if (Object.keys(v).length) sr.v = v;
+        if (hl.length) sr.hl = hl;
+        if (Object.keys(sr).length > 1) (e.mats._sheet = e.mats._sheet || []).push(sr);
+        gap = 0;
+      }
       const rowMats = {};   // coating: the glue / mesh values of THIS row
       st.layout.forEach((it, i) => {
         let v = vals[i];
@@ -570,8 +606,9 @@ export async function parseWorkbook(buffer, { year }) {
   });
   const list = [...entries.values()];
   list.forEach((e) => {
-    const rows = e.mats._rows;
-    e.mats = Object.fromEntries(Object.entries(e.mats).filter(([k]) => k !== "_rows").map(([k, v]) => [k, typeof v === "number" ? +v.toFixed(4) : v]));
+    const rows = e.mats._rows, sheet = e.mats._sheet;
+    e.mats = Object.fromEntries(Object.entries(e.mats).filter(([k]) => k !== "_rows" && k !== "_sheet").map(([k, v]) => [k, typeof v === "number" ? +v.toFixed(4) : v]));
+    if (sheet) e.mats._sheet = sheet;
     if (rows) e.mats._rows = rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "number" && k !== "i" ? +v.toFixed(4) : v])));
   });
   Object.keys(found).forEach((k) => {

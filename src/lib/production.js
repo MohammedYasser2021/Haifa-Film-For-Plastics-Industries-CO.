@@ -139,6 +139,7 @@ export function cleanEntry(e) {
     });
     if (_rows.length) mats._rows = _rows;
   }
+  if (e.stage === "print" && e.mats?._sheet) mats._sheet = e.mats._sheet;
   return { ...e, mats, lines, signer: (e.signer || "").trim(), notes: (e.notes || "").trim() };
 }
 

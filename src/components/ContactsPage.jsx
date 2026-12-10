@@ -14,6 +14,7 @@ const TONE = {
   rose: { badge: "bg-rose-50 text-rose-700 ring-rose-200", bar: "bg-rose-500", dot: "bg-rose-500", ring: "ring-rose-300 border-rose-300" },
   sky: { badge: "bg-sky-50 text-sky-700 ring-sky-200", bar: "bg-sky-500", dot: "bg-sky-500", ring: "ring-sky-300 border-sky-300" },
   amber: { badge: "bg-amber-50 text-amber-700 ring-amber-200", bar: "bg-amber-500", dot: "bg-amber-500", ring: "ring-amber-300 border-amber-300" },
+  orange: { badge: "bg-orange-50 text-orange-700 ring-orange-200", bar: "bg-orange-500", dot: "bg-orange-500", ring: "ring-orange-300 border-orange-300" },
   slate: { badge: "bg-slate-100 text-slate-600 ring-slate-200", bar: "bg-slate-400", dot: "bg-slate-400", ring: "ring-slate-300 border-slate-300" },
 };
 const digits = (n) => n.replace(/[^\d]/g, "");

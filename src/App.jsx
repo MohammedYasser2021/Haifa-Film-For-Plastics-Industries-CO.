@@ -12,6 +12,7 @@ import AppShell from "./components/AppShell";
 import Filters, { applyFilters, emptyFilters, periodLabel } from "./components/Filters";
 import SortBar from "./components/SortBar";
 import Pager from "./components/Pager";
+import CustomerExport from "./components/CustomerExport";
 import Stats from "./components/Stats";
 import DeliveryTable from "./components/DeliveryTable";
 import DeliveryForm from "./components/DeliveryForm";
@@ -138,6 +139,7 @@ export default function App() {
           <Stats list={filtered} caption={periodLabel(filters, t, m)} />
           <div className={card}>
             <Filters value={filters} onChange={setFilters} customers={customers} list={list} />
+            <CustomerExport filtered={filtered} label={label} />
             <SortBar sort={sort} onSort={setSort} size={size} onSize={setSize} total={sorted.length} />
             {canDelete && (selected.size > 0 || role === "owner") && (
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 text-sm">

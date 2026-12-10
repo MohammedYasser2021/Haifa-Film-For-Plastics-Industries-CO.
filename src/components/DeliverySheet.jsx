@@ -60,7 +60,8 @@ export default function DeliverySheet({ delivery: d, exporting = false, lang = "
         )}
         <tr style={px(33)} className="text-[14.7px]">
           <td className={cell} style={{ whiteSpace: "pre-line" }}>{"Notes\n备注"}</td>
-          <td colSpan={9} className={`${cell} !text-left whitespace-pre-wrap`}>{exportNotes(d)}</td>
+          {/* notes are internal: shown on screen, left empty in the PDF */}
+          <td colSpan={9} className={`${cell} !text-left whitespace-pre-wrap`}>{exporting ? "" : exportNotes(d)}</td>
         </tr>
         <tr style={px(42)} className="text-[14.7px]">
           <td colSpan={10} className={cell} style={{ whiteSpace: "pre-line" }}>{"收货人签字\nReceiver sign:"}{d.receiver ? `  ${d.receiver}` : ""}</td>

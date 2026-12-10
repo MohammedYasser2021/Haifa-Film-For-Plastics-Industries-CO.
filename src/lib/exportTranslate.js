@@ -63,7 +63,7 @@ export function noteText(text, to) {
   if (!s.trim()) return text;
   if (to === "zh") {
     PHRASES.forEach(([zh, en]) => { s = s.replace(new RegExp(en.replace(/[-]/g, "\\-"), "gi"), zh); });
-    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:m|meters?|metres?)\b/gi, "$1米").replace(/(\d+(?:\.\d+)?)\s*(?:kg|KG)\b/g, "$1KG").replace(/([\u4e00-\u9fff])\s+(?=\d)/g, "$1").trim();
+    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:m|meters?|metres?)\b/gi, "$1米").replace(/([\u4e00-\u9fff])\s+(?=\d)/g, "$1").trim();
   } else {
     PHRASES.forEach(([zh, en]) => { s = s.split(zh).join(` ${en} `); });
     s = s.replace(/(\d+(?:\.\d+)?)\s*米/g, "$1 m").replace(/\s{2,}/g, " ").trim();
