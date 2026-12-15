@@ -28,10 +28,10 @@ const saveOv = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); retu
 const catName = (k, lang) => (lang === "zh" ? CATS[k].zh : CATS[k].en);
 
 /* ---- tooltip drawn by the page (not the browser's own title="" box) ---- */
-const Tip = ({ text, children }) => (
+const Tip = ({ text, children, end = false }) => (
   <span className="group/tip relative inline-flex">
     {children}
-    <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg group-hover/tip:block group-focus-within/tip:block" dir="ltr">{text}</span>
+    <span role="tooltip" className={`pointer-events-none absolute bottom-full z-30 mb-1.5 hidden w-max max-w-[min(16rem,calc(100vw-3rem))] whitespace-normal break-words rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg group-hover/tip:block group-focus-within/tip:block ${end ? "right-0 text-end" : "left-1/2 -translate-x-1/2 text-center"}`} dir="ltr">{text}</span>
   </span>
 );
 
@@ -54,12 +54,12 @@ function Pick({ value, onChange, options, className = "" }) {
         <span className="truncate">{cur.label}</span><ChevronDown size={15} className={`shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <ul role="listbox" className="pop-in absolute start-0 top-full z-30 mt-1 max-h-64 min-w-full overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+        <ul role="listbox" className="pop-in absolute start-0 top-full z-30 mt-1 max-h-64 min-w-full max-w-[calc(100vw-2rem)] overflow-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
           {options.map((o) => (
             <li key={o.value}>
               <button type="button" role="option" aria-selected={o.value === value} onClick={() => { onChange(o.value); setOpen(false); }}
-                className={`flex w-full items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-start text-sm hover:bg-slate-100 ${o.value === value ? "font-semibold text-sky-700" : "text-slate-700"}`}>
-                {o.label}{o.value === value && <Check size={14} />}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-slate-100 ${o.value === value ? "font-semibold text-sky-700" : "text-slate-700"}`}>
+                <span className="min-w-0 truncate">{o.label}</span>{o.value === value && <Check size={14} className="shrink-0" />}
               </button>
             </li>
           ))}
@@ -159,9 +159,9 @@ function CustomerDialog({ company, customers, onClose, onDone, t }) {
   const inp = "mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form onSubmit={submit} className="pop-in w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl sm:p-6" role="dialog" aria-modal="true">
+      <form onSubmit={submit} className="pop-in max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0"><h3 className="text-lg font-semibold text-slate-900">{t("cx_addCustomer")}</h3><p className="mt-0.5 truncate text-sm text-slate-500" dir="auto">{company.name}</p></div>
+          <div className="min-w-0"><h3 className="text-lg font-semibold text-slate-900">{t("cx_addCustomer")}</h3><p className="mt-0.5 break-words text-sm text-slate-500" dir="auto">{company.name}</p></div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
         </div>
         <p className="text-xs text-slate-500">{t("cx_addCustomerSub")}</p>
@@ -169,7 +169,7 @@ function CustomerDialog({ company, customers, onClose, onDone, t }) {
         <label className="block text-xs font-medium text-slate-500">{t("nameZh")}<input className={inp} value={f.nameZh} onChange={set("nameZh")} /></label>
         <label className="block text-xs font-medium text-slate-500">{t("code")}<input className={`${inp} font-mono uppercase ${codeTaken ? "border-red-300" : ""}`} value={f.code} onChange={set("code")} placeholder="TBB" /></label>
         <p className={`text-xs ${codeTaken ? "text-red-600" : "text-slate-400"}`}>{codeTaken ? t("cx_codeTaken") : t("cx_codeHint")}</p>
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">{t("cancel")}</button>
           <button disabled={busy || codeTaken || !f.nameEn.trim()} className="rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40">{t("save")}</button>
         </div>
@@ -191,11 +191,11 @@ function TypeDialog({ company, saved, onSave, onReset, onClose, t, lang }) {
   const canSave = sel !== current || needsConfirm;
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="pop-in w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6" role="dialog" aria-modal="true">
+      <div className="pop-in max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-lg font-semibold text-slate-900">{t("cx_chooseType")}</h3>
-            <p className="mt-0.5 truncate text-sm text-slate-500" dir="auto">{company.name}</p>
+            <p className="mt-0.5 break-words text-sm text-slate-500" dir="auto">{company.name}</p>
           </div>
           <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
         </div>
@@ -232,11 +232,11 @@ function Company({ c, kind, saved, onEdit, onAdd, customer, t, lang, copy }) {
   const desc = c.desc ? (lang === "zh" ? ZH_DESC[c.desc] || c.desc : c.desc) : "";
   const ghost = "inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700";
   return (
-    <article className="group/card flex h-[24rem] flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 hover:shadow-md">
+    <article className="group/card flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-md sm:h-[24rem] sm:p-5">
       <header className="flex items-start gap-3">
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${tone.badge} ring-1`}>{initials(c.name)}</span>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold sm:h-10 sm:w-10 ${tone.badge} ring-1`}>{initials(c.name)}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-bold leading-snug text-slate-900" dir="auto">{c.name}</h3>
+          <h3 className="break-words text-[15px] font-bold leading-snug text-slate-900" dir="auto">{c.name}</h3>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
             <span><span className="me-1">{flagsOf(c.country)}</span>{trCountry(c.country, lang === "zh")}</span>
             <span className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />{catName(kind, lang)}</span>
@@ -245,24 +245,24 @@ function Company({ c, kind, saved, onEdit, onAdd, customer, t, lang, copy }) {
               : saved && <Tip text={t("cx_confirmed")}><span className="inline-flex items-center text-emerald-500"><BadgeCheck size={14} /></span></Tip>}
           </div>
         </div>
-        <Tip text={t("cx_changeType")}><button onClick={onEdit} aria-label={t("cx_changeType")} className={ghost}><Pencil size={14} /></button></Tip>
+        <Tip end text={t("cx_changeType")}><button onClick={onEdit} aria-label={t("cx_changeType")} className={ghost}><Pencil size={14} /></button></Tip>
       </header>
 
       {desc && <p className="mt-3 overflow-hidden text-sm leading-relaxed text-slate-500" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }} dir="auto">{desc}</p>}
 
       {/* fixed card height: the people list scrolls inside the card when it is long */}
-      <div className="mt-4 min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 pe-1 pt-3 [scrollbar-width:thin]">
+      <div className="mt-4 max-h-80 min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 pe-1 pt-3 [scrollbar-width:thin] sm:max-h-none">
         {c.people.length === 0 && <p className="py-2 text-center text-xs text-slate-400">{t("cx_noPeople")}</p>}
         {c.people.map((p, i) => <Person key={i} p={p} company={c.name} t={t} lang={lang} copy={copy} />)}
       </div>
 
-      <footer className="flex shrink-0 items-center gap-2 border-t border-slate-100 pt-3">
+      <footer className="mt-3 flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 sm:mt-0">
         {customer
           ? <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600"><BadgeCheck size={14} />{t("cx_isCustomer")}{customer.code && <span className="font-mono opacity-70">· {customer.code}</span>}</span>
           : <button onClick={onAdd} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-50"><UserPlus size={14} />{t("cx_addCustomer")}</button>}
         <div className="ms-auto flex items-center">
-          {c.addr && <Tip text={c.addr}><a className={ghost} target="_blank" rel="noreferrer" aria-label={c.addr} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name + " " + c.addr)}`}><MapPin size={15} /></a></Tip>}
-          {c.web && <Tip text={c.web}><a className={ghost} target="_blank" rel="noreferrer" aria-label={c.web} href={webUrl(c.web)}><Globe size={15} /></a></Tip>}
+          {c.addr && <Tip end text={c.addr}><a className={ghost} target="_blank" rel="noreferrer" aria-label={c.addr} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name + " " + c.addr)}`}><MapPin size={15} /></a></Tip>}
+          {c.web && <Tip end text={c.web}><a className={ghost} target="_blank" rel="noreferrer" aria-label={c.web} href={webUrl(c.web)}><Globe size={15} /></a></Tip>}
         </div>
       </footer>
     </article>
@@ -314,14 +314,14 @@ export default function ContactsPage({ customers = [], onCustomersChanged }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
             <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("cx_search")} className="w-full rounded-lg border border-slate-200 py-2 pe-3 ps-9 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100" />
           </div>
           <Pick value={country} onChange={setCountry} options={countryOpts} className="w-full sm:w-52" />
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={onlyCheck} onChange={(e) => setOnlyCheck(e.target.checked)} />{t("cx_needsReview")} <span className="opacity-60">{unconfirmedCount}</span></label>
+          <label className="flex min-w-0 cursor-pointer items-center gap-2 text-xs text-slate-600"><input type="checkbox" className="shrink-0" checked={onlyCheck} onChange={(e) => setOnlyCheck(e.target.checked)} />{t("cx_needsReview")} <span className="opacity-60">{unconfirmedCount}</span></label>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {chip("all", t("cx_all"))}
@@ -329,9 +329,9 @@ export default function ContactsPage({ customers = [], onCustomersChanged }) {
         </div>
       </div>
 
-      <p className="text-xs text-slate-500">{fill(t("cx_count"), String(list.length))}{unconfirmedCount > 0 && <> · <AlertTriangle size={12} className="inline text-amber-500" /> {t("cx_guessedNote")}</>}</p>
+      <p className="break-words text-xs text-slate-500">{fill(t("cx_count"), String(list.length))}{unconfirmedCount > 0 && <> · <AlertTriangle size={12} className="inline text-amber-500" /> {t("cx_guessedNote")}</>}</p>
 
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
         {list.map((c) => <Company key={c.id} c={c} kind={catOf(c)} saved={ov[c.id]} onEdit={() => setEditing(c)} onAdd={() => setAdding(c)} customer={findCustomer(customers, c)} t={t} lang={lang} copy={copy} />)}
       </div>
       {list.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">{t("cx_noMatch")}</div>}

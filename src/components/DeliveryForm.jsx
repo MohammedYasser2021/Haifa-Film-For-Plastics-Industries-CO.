@@ -3,7 +3,7 @@ import { Plus, Trash2, Lock, Zap } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
-import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, isOther, otherLabel } from "../lib/utils";
+import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, isOther, otherLabel, isAdhesive } from "../lib/utils";
 import { parseQuickLines } from "../lib/checks";
 
 const base = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -61,6 +61,13 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     return next;
   });
   const up = (k, v) => setD((p) => ({ ...p, [k]: v }));
+  const adhesive = isAdhesive(d);
+  const typeLocked = !!d.createdAt;   // the type of a saved delivery is fixed (duplicate it to make the other type)
+  // regular <-> Adhesive Film: every row keeps its spec / width / meters / rolls; adhesive rows also get Gross / Net weight
+  const setKind = (kind) => setD((p) => ({
+    ...p, kind, ...(kind === "adhesive" ? { measure: "other", unitName: "kg", measureTotal: "" } : { measure: "m", unitName: "", measureTotal: "" }),
+    items: p.items.map((i) => (kind === "adhesive" ? { ...i, adh: true, gw: i.gw ?? "", nw: i.nw ?? "" } : (({ adh, gw, nw, ...r }) => r)(i))),
+  }));
   const upItem = (id, k, v) => setD((p) => ({ ...p, items: p.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
   const delItem = (id) => setD((p) => ({ ...p, items: p.items.filter((i) => i.id !== id) }));
   const addItem = () => {
@@ -68,7 +75,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     scrollToId.current = row.id;
     setD((p) => {
       const l = p.items.at(-1);
-      return { ...p, items: [...p.items, { ...row, ...(l && { color: l.color, logo: l.logo, viscosity: l.viscosity, thickness: l.thickness, price: l.price }) }] };
+      return { ...p, items: [...p.items, { ...row, ...(isAdhesive(p) && { adh: true, gw: "", nw: "" }), ...(l && { color: l.color, logo: l.logo, viscosity: l.viscosity, thickness: l.thickness, price: l.price }) }] };
     });
   };
   // after "Add row": scroll down to the new row and put the cursor in its Width field, ready to type
@@ -90,12 +97,12 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     setD((p) => {
       const l = p.items.at(-1);
       const spec = l ? { color: l.color, logo: l.logo, viscosity: l.viscosity, thickness: l.thickness, price: l.price } : {};
-      const made = items.map((x) => ({ ...emptyItem(), ...spec, ...x }));
+      const made = items.map((x) => ({ ...emptyItem(), ...(isAdhesive(p) && { adh: true, gw: "", nw: "" }), ...spec, ...x }));
       return { ...p, items: untouched(p) ? made : [...p.items, ...made] };
     });
   };
   const submit = async () => {
-    const ok = d.buyer.trim() && d.items.length && d.items.every((i) => num(i.width) && num(i.length) && num(i.qty));
+    const ok = d.buyer.trim() && d.items.length && d.items.every((i) => num(i.width) && num(i.length) && num(i.qty) && (!adhesive || num(i.nw)));   // Adhesive Film: the net weight is what is priced
     if (!ok) return setErr(true);
     setBusy(true);
     const code = customers.find((x) => x.id === d.customerId)?.code || "";
@@ -128,14 +135,15 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
             <Field label={t("logo")}><Select value={common("logo") === "" ? "" : logoBase(common("logo"))} options={common("logo") === "" ? ["", ...LOGOS] : LOGOS} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
             <Field label={t("viscosity")}><Select value={common("viscosity")} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => setAll("viscosity", v)} /></Field>
             <Field label={t("thickness")}><NumInput value={common("thickness")} suffix="mic" placeholder="35" onChange={(v) => setAll("thickness", v)} /></Field>
-            <Field label={t("price")}><NumInput value={common("price")} suffix={d.currency} onChange={(v) => setAll("price", v)} /></Field>
+            <Field label={adhesive ? t("priceKg") : t("price")}><NumInput value={common("price")} suffix={adhesive ? `${d.currency}/kg` : d.currency} onChange={(v) => setAll("price", v)} /></Field>
           </div>
           <div className="mt-4 border-t border-slate-100 pt-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label={t("unitLabel")}><Select value={d.measure || "m"} options={["m", "other"]} render={(x) => (x === "other" ? t("unitOther") : t("unitM"))} onChange={(v) => up("measure", v)} /></Field>
-              {isOther(d) && <Field label={t("unitName")}><input className={base} value={d.unitName || ""} placeholder="kg" onChange={(e) => up("unitName", e.target.value)} /></Field>}
+              <Field label={t("deliveryType")}><Select value={adhesive ? "adhesive" : "regular"} options={["regular", "adhesive"]} render={(x) => (x === "adhesive" ? t("typeAdhesive") : t("typeRegular"))} onChange={(v) => !typeLocked && setKind(v)} /></Field>
+              {!adhesive && <Field label={t("unitLabel")}><Select value={d.measure || "m"} options={["m", "other"]} render={(x) => (x === "other" ? t("unitOther") : t("unitM"))} onChange={(v) => up("measure", v)} /></Field>}
+              {!adhesive && isOther(d) && <Field label={t("unitName")}><input className={base} value={d.unitName || ""} placeholder="kg" onChange={(e) => up("unitName", e.target.value)} /></Field>}
             </div>
-            <p className="mt-2 text-xs text-slate-400">{t("otherHint")}</p>
+            <p className="mt-2 text-xs text-slate-400">{adhesive ? t("typeAdhesiveHint") : t("otherHint")}{typeLocked ? ` ${t("typeLocked")}` : ""}</p>
           </div>
         </section>
 
@@ -170,10 +178,14 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
                 <Field label={t("width")}><NumInput field="width" value={i.width} suffix={t("meter")} onChange={(v) => upItem(i.id, "width", v)} /></Field>
                 <Field label={t("length")}><NumInput value={i.length} suffix={t("meter")} onChange={(v) => upItem(i.id, "length", v)} /></Field>
                 <Field label={t("qty")}><NumInput value={i.qty} suffix={t("roll")} onChange={(v) => upItem(i.id, "qty", v)} /></Field>
-                <Field label={t("price")}><NumInput value={i.price} suffix={d.currency} onChange={(v) => upItem(i.id, "price", v)} /></Field>
+                {adhesive && <Field label={t("grossWeight")}><NumInput value={i.gw ?? ""} suffix="kg" onChange={(v) => upItem(i.id, "gw", v)} /></Field>}
+                {adhesive && <Field label={t("netWeight")}><NumInput value={i.nw ?? ""} suffix="kg" onChange={(v) => upItem(i.id, "nw", v)} /></Field>}
+                <Field label={adhesive ? t("priceKg") : t("price")}><NumInput value={i.price} suffix={adhesive ? `${d.currency}/kg` : d.currency} onChange={(v) => upItem(i.id, "price", v)} /></Field>
               </div>
-              <div className="mt-3 flex justify-end gap-6 border-t border-slate-100 pt-3 text-sm">
-                <span className="text-slate-500">{t("sqm")}: <b className="text-slate-800">{plain(itemSqm(i))}</b></span>
+              <div className="mt-3 flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-slate-100 pt-3 text-sm">
+                {adhesive
+                  ? <span className="text-slate-500">{t("netWeight")}: <b className="text-slate-800">{plain(num(i.nw))} kg</b></span>
+                  : <span className="text-slate-500">{t("sqm")}: <b className="text-slate-800">{plain(itemSqm(i))}</b></span>}
                 <span className="text-slate-500">{t("total")}: <b className="text-slate-800">{money(itemTotal(i))} {d.currency}</b></span>
               </div>
             </div>
@@ -189,7 +201,8 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <span className="text-slate-500">{t("qty")}: <b className="text-slate-900">{plain(T.qty)}</b></span>
-          <span className="text-slate-500">{isOther(d) ? otherLabel(d) || "—" : t("sqm")}: <b className="text-slate-900">{isOther(d) ? plain(T.other) : plain(T.sqm)}</b></span>
+          {adhesive && <span className="text-slate-500">{t("grossWeight")}: <b className="text-slate-900">{plain(T.gw)} kg</b></span>}
+          <span className="text-slate-500">{adhesive ? t("netWeight") : isOther(d) ? otherLabel(d) || "—" : t("sqm")}: <b className="text-slate-900">{adhesive ? `${plain(T.nw)} kg` : isOther(d) ? plain(T.other) : plain(T.sqm)}</b></span>
           <span className="text-slate-500">{t("total")}: <b className="text-red-700">{money(T.total, 3)} {d.currency}</b></span>
         </div>
         <div className="flex items-center gap-2">

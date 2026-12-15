@@ -22,6 +22,11 @@ export async function exportAllExcel(list, customers) {
     d.items.forEach((i) => {
       const r = ws.addRow([d.orderNo, d.buyer, byId.get(d.customerId)?.nameZh || "", d.date, d.currency, i.color, i.logo, i.viscosity, +i.thickness, +i.width, +i.length, +i.qty, null, +i.price, null, exportNotes(d), d.receiver, d.createdAt || ""]);
       const n = r.number;
+      if (i.adh) {   // Adhesive Film row: priced on the net weight, so the area formulas do not apply
+        r.getCell(13).value = 0; r.getCell(15).value = itemTotal(i);
+        r.getCell(16).value = [exportNotes(d), `Adhesive Film - GW ${i.gw || 0} kg / NW ${i.nw || 0} kg`].filter(Boolean).join(" | ");
+        return;
+      }
       r.getCell(13).value = { formula: `J${n}*K${n}*L${n}`, result: itemSqm(i) };
       r.getCell(15).value = { formula: `M${n}*N${n}`, result: itemTotal(i) };
     });

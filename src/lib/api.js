@@ -3,14 +3,17 @@ import { num, parseNotes, composeNotes } from "./utils";
 
 const fromRow = (r) => {
   const { notes, meta } = parseNotes(r.notes);
+  const adhesive = meta.type === "adhesive";   // Adhesive Film delivery (priced on net weight); older records have no such flag and stay regular
   return {
-  measure: meta.measure === "other" || meta.unit === "kg" ? "other" : "m", unitName: meta.unitName ?? (meta.unit === "kg" ? "kg" : ""), measureTotal: meta.total ?? meta.kg ?? "",
+  kind: adhesive ? "adhesive" : "regular",
+  measure: adhesive || meta.measure === "other" || meta.unit === "kg" ? "other" : "m", unitName: adhesive ? "kg" : meta.unitName ?? (meta.unit === "kg" ? "kg" : ""), measureTotal: meta.total ?? meta.kg ?? "",
   product: meta.product ?? "", sheet: meta.sheet ?? null,
   id: r.id, buyer: r.buyer, customerId: r.customer_id, orderNo: r.order_no, date: r.delivery_date, currency: r.currency,
   notes, receiver: r.receiver, updatedAt: r.updated_at, createdAt: r.created_at, scanPath: r.scan_path,
-  items: [...(r.delivery_items || [])].sort((a, b) => a.position - b.position).map((i) => ({
+  items: [...(r.delivery_items || [])].sort((a, b) => a.position - b.position).map((i, idx) => ({
     id: i.id, color: i.color, logo: i.logo, viscosity: i.viscosity,
     thickness: i.thickness, width: i.width, length: i.length, qty: i.qty, price: i.price,
+    ...(adhesive && { adh: true, gw: meta.adh?.[idx]?.[0] ?? "", nw: meta.adh?.[idx]?.[1] ?? "" }),   // gross / net weight of the row (kept in the notes meta, by row position)
   })),
   };
 };

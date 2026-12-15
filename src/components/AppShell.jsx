@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BookUser, FolderInput, List, Factory, BarChart3, Building2, Users, Download, MoreHorizontal, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { BookUser, Languages, FolderInput, List, Factory, BarChart3, Building2, Users, Download, MoreHorizontal, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import LanguageSwitch from "./LanguageSwitch";
 import ThemeToggle from "./ThemeToggle";
@@ -12,6 +12,7 @@ const NAV = [
   { k: "production", icon: Factory, label: "navProduction", roles: ["owner", "admin", "editor"] },
   { k: "files", icon: FolderInput, label: "navFiles", roles: ["owner", "admin", "editor"] },
   { k: "contacts", icon: BookUser, label: "navContacts", roles: ["owner", "admin", "editor"] },
+  { k: "abbreviations", icon: Languages, label: "navAbbreviations", roles: ["owner", "admin", "editor"] },
   { k: "reports", icon: BarChart3, label: "reports" },
   { k: "customers", icon: Building2, label: "customers" },
   { k: "users", icon: Users, label: "users", roles: ["owner"] },

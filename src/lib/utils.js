@@ -9,22 +9,28 @@ export const logoBase = (v) => (String(v || "").startsWith("Logo") ? "Logo" : "N
 export const CURRENCIES = ["EGP", "USD", "CNY", "EUR", "GBP", "SAR", "AED"];
 
 export const num = (v) => parseFloat(v) || 0;
-export const itemSqm = (i) => num(i.width) * num(i.length) * num(i.qty);
-export const itemTotal = (i) => itemSqm(i) * num(i.price);
+// ADHESIVE FILM rows (i.adh = true) are priced on the NET WEIGHT (kg), not on the area: total = Net Weight x unit price.
+// Every other (regular) row is unchanged:  Width x Meters x Quantity = Square Meters,  total = sqm x unit price.
+export const itemSqm = (i) => (i.adh ? 0 : num(i.width) * num(i.length) * num(i.qty));
+export const itemTotal = (i) => (i.adh ? num(i.nw) * num(i.price) : itemSqm(i) * num(i.price));
+export const isAdhesive = (d) => d.kind === "adhesive";
 // OPTIONAL and rare: a delivery whose paper total is not in m2 (e.g. a weight in kg).
 // measure = "m" (default) | "other";  unitName = "kg" ...;  measureTotal = the number written on the paper.
 // Such a delivery adds no m2 to the lists/reports; its own number is shown instead.
-export const isOther = (d) => d.measure === "other";
-export const otherLabel = (d) => String(d.unitName || "").trim();
+// (an Adhesive Film delivery is also "other": its paper total is the net weight in kg, it adds no m2)
+export const isOther = (d) => d.measure === "other" || isAdhesive(d);
+export const otherLabel = (d) => String(d.unitName || "").trim() || (isAdhesive(d) ? "kg" : "");
 export const totals = (d) => ({
   qty: d.items.reduce((s, i) => s + num(i.qty), 0),
   sqm: isOther(d) ? 0 : d.items.reduce((s, i) => s + itemSqm(i), 0),
-  other: isOther(d) ? num(d.measureTotal) : 0,
+  other: isAdhesive(d) ? d.items.reduce((s, i) => s + num(i.nw), 0) : isOther(d) ? num(d.measureTotal) : 0,
+  gw: isAdhesive(d) ? d.items.reduce((s, i) => s + num(i.gw), 0) : 0,
+  nw: isAdhesive(d) ? d.items.reduce((s, i) => s + num(i.nw), 0) : 0,
   total: d.items.reduce((s, i) => s + itemTotal(i), 0),
 });
 export const emptyItem = () => ({ id: crypto.randomUUID(), color: COLORS[0], logo: LOGOS[0], viscosity: "M", thickness: "", width: "", length: "", qty: "", price: "" });
 export const emptyDelivery = () => ({
-  id: crypto.randomUUID(), buyer: "", orderNo: "", date: new Date().toISOString().slice(0, 10),
+  kind: "regular", id: crypto.randomUUID(), buyer: "", orderNo: "", date: new Date().toISOString().slice(0, 10),
   currency: "EGP", items: [emptyItem()], notes: "", receiver: "", measure: "m", unitName: "", measureTotal: "", product: "", sheet: null,
 });
 
@@ -112,7 +118,11 @@ export function parseNotes(raw) {
 export function composeNotes(d) {
   const text = String(d.notes || "").replace(META_RE, "");
   const meta = {};
-  if (isOther(d)) {
+  if (isAdhesive(d)) {                                                          // Adhesive Film: kg on the paper = sum of the net weights; GW / NW of every row are kept by row position
+    meta.type = "adhesive"; meta.measure = "other"; meta.unitName = "kg";
+    meta.total = +d.items.reduce((s, i) => s + num(i.nw), 0).toFixed(4);
+    meta.adh = d.items.map((i) => [num(i.gw), num(i.nw)]);
+  } else if (isOther(d)) {
     meta.measure = "other";
     if (otherLabel(d)) meta.unitName = otherLabel(d);
     if (String(d.measureTotal ?? "").trim() !== "") meta.total = num(d.measureTotal);
