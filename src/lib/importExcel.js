@@ -1,4 +1,4 @@
-import { itemSqm, num, COLORS, VISCOSITIES } from "./utils";
+import { itemSqm, num, COLORS, VISCOSITIES, normColor } from "./utils";
 
 // Reads the ORGANIZED sheet (sheet "Deliveries": one row = one item, rows with the same `ref` = one delivery) and builds the same
 // row objects as the PDF reader, so the review table is shared.
@@ -49,7 +49,7 @@ export function buildExcelRows(records, { customers, existing, source }) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(h.date)) add("badDate", "error", h.date);
 
     const items = recs.map((r) => {
-      const color = COLORS.find((c) => norm(c) === norm(r.color)) || "";
+      const color = COLORS.find((c) => norm(c) === norm(normColor(r.color))) || "";
       if (!color) add("noColor", "error", r.line);
       const visc = VISCOSITIES.find((v) => v.toLowerCase() === r.viscosity.toLowerCase()) || "";
       return { id: crypto.randomUUID(), color: color || COLORS[0], logo: /^logo$/i.test(r.logo) ? "Logo" : "No Logo", viscosity: visc,

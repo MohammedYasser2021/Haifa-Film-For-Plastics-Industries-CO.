@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { num, parseNotes, composeNotes } from "./utils";
+import { num, parseNotes, composeNotes, normColor } from "./utils";
 
 const fromRow = (r) => {
   const { notes, meta } = parseNotes(r.notes);
@@ -11,7 +11,7 @@ const fromRow = (r) => {
   id: r.id, buyer: r.buyer, customerId: r.customer_id, orderNo: r.order_no, date: r.delivery_date, currency: r.currency,
   notes, receiver: r.receiver, updatedAt: r.updated_at, createdAt: r.created_at, scanPath: r.scan_path,
   items: [...(r.delivery_items || [])].sort((a, b) => a.position - b.position).map((i, idx) => ({
-    id: i.id, color: i.color, logo: i.logo, viscosity: i.viscosity,
+    id: i.id, color: normColor(i.color), logo: i.logo, viscosity: i.viscosity,
     thickness: i.thickness, width: i.width, length: i.length, qty: i.qty, price: i.price,
     ...(adhesive && { adh: true, gw: meta.adh?.[idx]?.[0] ?? "", nw: meta.adh?.[idx]?.[1] ?? "" }),   // gross / net weight of the row (kept in the notes meta, by row position)
   })),
@@ -31,7 +31,7 @@ export async function saveDelivery(d, isNew) {
     id: d.id, is_new: isNew, updated_at: d.updatedAt || null,
     buyer: d.buyer, customer_id: d.customerId || null, order_no: d.orderNo, date: d.date, currency: d.currency, notes: composeNotes(d), receiver: d.receiver,
     items: d.items.map((i) => ({
-      color: i.color, logo: i.logo, viscosity: i.viscosity,
+      color: normColor(i.color), logo: i.logo, viscosity: i.viscosity,
       thickness: num(i.thickness), width: num(i.width), length: num(i.length), qty: num(i.qty), price: num(i.price),
     })),
   };

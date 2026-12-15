@@ -1,5 +1,7 @@
 export const SUPPLIER = "Haifa Film for Plastic Industries Co";
-export const COLORS = ["Clear White", "Milky White", "B & W", "Blue"];
+export const COLORS = ["Clear", "Milky White", "B & W", "Blue"];
+// the colour used to be called "Clear White" (it is NOT white - "Milky White" is the white one): old saved / imported values are read as "Clear"
+export const normColor = (c) => (/^\s*clear[\s-]*white\s*$/i.test(String(c ?? "")) ? "Clear" : c);
 export const LOGOS = ["No Logo", "Logo"];
 export const VISCOSITIES = ["Low", "M", "H", "SH", "SSH"];
 export const VISCOSITY_OPTIONS = ["", ...VISCOSITIES];   // "" = nothing written on the delivery note (left empty in the monthly sheet)
@@ -64,7 +66,7 @@ export const colSpans = (items, key) => {
 export const SPEC_COLS = ["color", "logo", "viscosity", "thickness"];
 
 // Chinese names of the option values (also used by the language switch of the app)
-export const ZH_OPT = { "Clear White": "透明白", "Milky White": "乳白", "B & W": "黑白", Blue: "蓝色", "No Logo": "无印刷", Logo: "有印刷", Low: "低粘", M: "中粘", H: "高粘", SH: "超高粘", SSH: "特高粘" };
+export const ZH_OPT = { Clear: "透明", "Clear White": "透明", "Milky White": "乳白", "B & W": "黑白", Blue: "蓝色", "No Logo": "无印刷", Logo: "有印刷", Low: "低粘", M: "中粘", H: "高粘", SH: "超高粘", SSH: "特高粘" };
 export const ZH_CUR = { EGP: "埃及镑", USD: "美元", CNY: "人民币", EUR: "欧元", GBP: "英镑", SAR: "沙特里亚尔", AED: "迪拉姆" };
 export const optText = (v, lang = "en") => (lang === "zh" ? ZH_OPT[v] || v : v);
 export const curText = (v, lang = "en") => (lang === "zh" ? ZH_CUR[v] || v : v);

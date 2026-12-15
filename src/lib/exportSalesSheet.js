@@ -6,7 +6,7 @@ import { num, itemSqm, logoBase, isOther, otherLabel } from "./utils";
 export const SALES_SHEET = "销售出库";
 const FONT = "宋体";
 const LAST_ROW = 146;                         // the original sheet keeps bordered empty rows down to row 146
-const COLOR_ZH = { "Clear White": "透明膜", "Milky White": "乳白膜", "B & W": "黑白膜", Blue: "蓝膜" };
+const COLOR_ZH = { Clear: "透明膜", "Clear White": "透明膜", "Milky White": "乳白膜", "B & W": "黑白膜", Blue: "蓝膜" };
 const EN_M = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // the sheet follows the app language: "zh" = the Chinese sheet, "en" = same layout in English
 export const sheetHead = (lang) => (lang === "zh" ? ["日期", "客户", "订单号", "产品名称", "发货规格", "粘度", "卷", "平方数"] : ["Date", "Customer", "Order No.", "Product", "Spec", "Viscosity", "Rolls", "SQM"]);

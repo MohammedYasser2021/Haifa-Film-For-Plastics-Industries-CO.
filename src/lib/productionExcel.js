@@ -35,9 +35,9 @@ const PRINT_TEXT = {
 // Drop-down lists of the printing sheet (data validation of G3:G250 and K3:K250 in 印刷投产).  Chinese = the original lists; English = the same entries.
 const PRINT_LISTS = {
   rawType: { zh: ["透明膜原膜", "蓝膜原膜", "填充蓝膜原膜", "绿膜原膜", "印字膜原膜", "黑白膜原膜", "乳白膜原膜", "PVC原膜"],
-             en: ["Clear White", "Blue", "Filled Blue", "Green", "Logo", "B & W", "Milky White", "PVC"] },
+             en: ["Clear", "Blue", "Filled Blue", "Green", "Logo", "B & W", "Milky White", "PVC"] },
   outType: { zh: ["透明印字膜", "绿膜印字膜", "乳白印字膜", "黑白印字膜", "PVC印字膜", "透明膜电晕", "蓝膜印字膜"],
-             en: ["Clear White Logo", "Green Logo", "Milky White Logo", "B & W Logo", "PVC Logo", "Clear White Corona", "Blue Logo"] },
+             en: ["Clear Logo", "Green Logo", "Milky White Logo", "B & W Logo", "PVC Logo", "Clear Corona", "Blue Logo"] },
 };
 
 // ONE look for all three sheets (printing / coating / blowing) = the coating sheet's sizes:  1st heading row 13 pt, 2nd heading row 12 pt, body 11.2 pt, zoom 85 %

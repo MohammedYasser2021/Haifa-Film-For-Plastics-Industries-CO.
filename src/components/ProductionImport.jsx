@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { FileSpreadsheet, Upload, Save } from "lucide-react";
+import { FileSpreadsheet, Upload, Save, Download } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { Spinner } from "./Spinner";
 import { STAGES, STAGE_KEYS, summarize, fmtN, fill } from "../lib/production";
 import { readProductionFile, reviewEntries } from "../lib/productionExcel";
 import { upsertEntries } from "../lib/productionApi";
+import { downloadProductionSample } from "../lib/sampleFiles";
 
 const BADGE = { ok: "bg-emerald-50 text-emerald-700", review: "bg-amber-50 text-amber-700", exists: "bg-slate-100 text-slate-600", error: "bg-red-50 text-red-700" };
 const TONE = { sky: "bg-sky-50 text-sky-700", amber: "bg-amber-50 text-amber-700", emerald: "bg-emerald-50 text-emerald-700" };
@@ -61,6 +62,10 @@ export default function ProductionImport({ entries, customers, onSaved, onClose 
     <>
       <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4 sm:p-6">
         <p className="text-sm text-slate-500">{t("p_importIntro")}</p>
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+          <p>{t("p_sampleHint")}</p>
+          <button type="button" onClick={() => downloadProductionSample().catch(() => error(t("exportError")))} className="mt-2 flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"><Download size={16} />{t("p_sample")}</button>
+        </div>
         <div className="flex flex-wrap items-end gap-3">
           <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><FileSpreadsheet size={16} />{t("p_pick")}</button>
           <input ref={input} type="file" multiple accept=".xlsx" className="hidden" onChange={(e) => { pickFiles([...e.target.files]); e.target.value = ""; }} />

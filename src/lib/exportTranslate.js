@@ -5,7 +5,7 @@
 // Coating sheet (stage "coat"): film types and customers are always written in English, exactly as the head-office sheet has them.
 // Only text we are sure about is translated; everything else is written exactly as stored.
 // Blown-film sheet (stage "blow"): the film type is always a RAW film, so it is written the way the head-office sheet writes it:
-//   zh -> 透明膜原膜 / 乳白膜原膜 / 黑白膜原膜        en -> Clear White / Milky White / B & W   (no "No Logo" - a raw blown film is never printed)
+//   zh -> 透明膜原膜 / 乳白膜原膜 / 黑白膜原膜        en -> Clear / Milky White / B & W   (no "No Logo" - a raw blown film is never printed)
 import { COLORS } from "./utils";
 import { normName } from "./customers";
 
@@ -13,8 +13,8 @@ const [CLEAR, MILKY, BW, BLUE] = COLORS;
 const ZH_COLOR = { [CLEAR]: "透明", [MILKY]: "乳白", [BW]: "黑白", [BLUE]: "蓝" };
 const EN_FROM_ZH = Object.fromEntries(Object.entries(ZH_COLOR).map(([en, zh]) => [zh, en]));
 
-// "B / W  logo" -> { color: "B & W", logo: true }   |   "透明印字膜" -> { color: "Clear White", logo: true }   |   unknown -> null
-// Shorthand used on the factory floor:  C = Clear White,  B / B/W / B & W = Black & White,  milky w = Milky White
+// "B / W  logo" -> { color: "B & W", logo: true }   |   "透明印字膜" -> { color: "Clear", logo: true }   |   unknown -> null
+// Shorthand used on the factory floor:  C = Clear,  B / B/W / B & W = Black & White,  milky w = Milky White
 export function parseFilm(text) {
   const raw = String(text || "").trim();
   if (!raw) return null;
@@ -31,7 +31,7 @@ export function parseFilm(text) {
 export function filmText(text, to, stage) {
   const f = parseFilm(text);
   if (!f) return text;
-  // stage "coat": the head-office coating sheet is typed in English on the floor: Clear White / Clear White Logo / B & W / B & W Logo (no "No Logo", never Chinese) - in both header languages
+  // stage "coat": the head-office coating sheet is typed in English on the floor: Clear / Clear Logo / B & W / B & W Logo (no "No Logo", never Chinese) - in both header languages
   if (stage === "coat") return f.logo ? `${f.color} Logo` : f.color;
   if (stage === "blow") {
     if (to === "zh") return `${ZH_COLOR[f.color]}${f.logo ? "印字" : ""}膜原膜`;

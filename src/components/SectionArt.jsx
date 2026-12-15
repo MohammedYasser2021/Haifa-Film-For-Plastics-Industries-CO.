@@ -278,8 +278,38 @@ export function FilesArt({ className }) {
   );
 }
 
-export const ART = { blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, contacts: ContactsArt, files: FilesArt, import: ImportArt, users: UsersArt, backup: BackupArt };
-const ACCENT = { blow: "#38bdf8", print: "#f2b01e", coat: "#34d399", deliveries: "#1e88d0", reports: "#a78bfa", sales: "#f2b01e", customers: "#38bdf8", contacts: "#f472b6", files: "#34d399", import: "#34d399", users: "#f2b01e", backup: "#38bdf8" };
+export function AbbreviationsArt({ className }) {
+  // a dictionary: a Chinese term on one card, its English short form on the other, swapping arrows between them and letters floating up
+  return (
+    <Svg className={className} label="Abbreviations">
+      <Floor y={164} />
+      {/* open book */}
+      <path d="M160 40 C130 30 84 30 52 42 V142 C84 130 130 130 160 140Z" fill={WHITE} />
+      <path d="M160 40 C190 30 236 30 268 42 V142 C236 130 190 130 160 140Z" fill="#fff" />
+      <path d="M160 40 V140" stroke={NAVY} strokeOpacity=".35" strokeWidth="2" />
+      <path d="M52 142 C84 130 130 130 160 140 C190 130 236 130 268 142 V150 C236 138 190 138 160 148 C130 138 84 138 52 150Z" fill={GOLD} />
+      {/* ruled lines of the two pages */}
+      {[84, 100, 116].map((y, i) => <rect key={`l${y}`} x="68" y={y} width={i === 1 ? 52 : 70} height="5" rx="2.5" fill={SKY} opacity=".55" />)}
+      {[84, 100, 116].map((y, i) => <rect key={`r${y}`} x="176" y={y} width={i === 2 ? 50 : 70} height="5" rx="2.5" fill={GOLD} opacity=".6" />)}
+      {/* left card: Chinese term / right card: English short form (they bob in turn) */}
+      <g className="bob"><rect x="66" y="46" width="62" height="30" rx="7" fill={BLUE} /><text x="97" y="68" textAnchor="middle" fontSize="20" fontWeight="700" fill="#fff" fontFamily="'Noto Sans SC','Microsoft YaHei',sans-serif">缩写</text></g>
+      <g className="bob" style={{ animationDelay: ".6s" }}><rect x="192" y="46" width="62" height="30" rx="7" fill={GOLD} /><text x="223" y="68" textAnchor="middle" fontSize="19" fontWeight="800" fill={NAVY} fontFamily="Arial,sans-serif">ABC</text></g>
+      {/* swapping arrows between the cards */}
+      <g stroke={NAVY} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <g className="slide-up"><path d="M140 52 H178 M170 45 L178 52 L170 59" /></g>
+        <g className="slide-down" style={{ animationDelay: "1.1s" }}><path d="M180 68 H142 M150 61 L142 68 L150 75" /></g>
+      </g>
+      {/* letters / characters rising from the book */}
+      {[[40, "A", 0], [278, "字", .7], [56, "字", 1.4], [262, "B", 2]].map(([x, ch, d], i) => (
+        <text key={i} className="slide-up" style={{ animationDelay: `${d}s` }} x={x} y="36" textAnchor="middle" fontSize="16" fontWeight="700" fill={i % 2 ? GREEN : SKY} fontFamily="'Noto Sans SC','Microsoft YaHei',Arial,sans-serif">{ch}</text>
+      ))}
+      <circle className="blink" cx="160" cy="34" r="3.5" fill={GREEN} />
+    </Svg>
+  );
+}
+
+export const ART = { abbreviations: AbbreviationsArt, blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, contacts: ContactsArt, files: FilesArt, import: ImportArt, users: UsersArt, backup: BackupArt };
+const ACCENT = { abbreviations: "#f472b6", blow: "#38bdf8", print: "#f2b01e", coat: "#34d399", deliveries: "#1e88d0", reports: "#a78bfa", sales: "#f2b01e", customers: "#38bdf8", contacts: "#f472b6", files: "#34d399", import: "#34d399", users: "#f2b01e", backup: "#38bdf8" };
 
 // Header of every page: title + subtitle (+ action buttons) on one side, the animated machine / scene of the section on the other.
 export default function PageBanner({ art, title, sub, children, hideTitleOnMobile = true, actionsClass = "flex" }) {
