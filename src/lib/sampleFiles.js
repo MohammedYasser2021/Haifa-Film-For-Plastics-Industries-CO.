@@ -30,7 +30,7 @@ export const DELIVERY_COLUMNS = [
   ["logo", `One of: ${LOGOS.join(" / ")}`, 10],
   ["viscosity", `One of: ${VISCOSITIES.join(" / ")} (empty if not written on the note)`, 11],
   ["thickness_mic", "Thickness in microns (number)", 14],
-  ["width_m", "Width in METERS (1.24).  1240 is also accepted and read as mm", 10],
+  ["width_m", "Width in METERS (1.24 or 0.07).  A value of 10 or more is read as MILLIMETERS (1240 -> 1.24, 70 -> 0.07)", 10],
   ["length_m", "Meters per roll (number)", 10],
   ["qty", "Number of rolls (number)", 8],
   ["sheet_rolls", "Optional: total rolls written on the paper (first row of the delivery)", 12],

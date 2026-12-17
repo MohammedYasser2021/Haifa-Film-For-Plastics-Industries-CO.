@@ -66,6 +66,9 @@ export function buildExcelRows(records, { customers, existing, source }) {
     const same = existing.filter((e) => e.orderNo === h.order && e.date === h.date);
     if (same.some((e) => Math.abs(e.items.reduce((s, i) => s + itemSqm(i), 0) - sqm) < 1)) add("duplicate", "dup");
     else if (same.length) add("sameOrderDate");
+    // a saved delivery with the same order number + date can be REPLACED by this one (fixing a wrong first import)
+    const old = same.length === 1 ? same[0] : null;
+    const replace = old ? { id: old.id, updatedAt: old.updatedAt, createdAt: old.createdAt, receiver: old.receiver, notes: old.notes } : null;
     const key = `${h.order}|${h.date}|${r1(sqm)}`;
     if (h.order && taken.has(key)) add("duplicate", "dup"); else if (h.order) taken.add(key);
 
@@ -80,7 +83,7 @@ export function buildExcelRows(records, { customers, existing, source }) {
       currency: h.currency || "EGP", items, notes: h.notes || "", receiver: "", measure: "m", unitName: "", measureTotal: "",
       product: h.product, sheet: Object.keys(sheet).length ? sheet : null };
     const status = issues.some((i) => i.level === "dup") ? "dup" : issues.some((i) => i.level === "error") ? "error" : issues.length ? "review" : "ok";
-    return { id: delivery.id, delivery, issues, status, rolls, sqm: r1(sqm), paperSqm: h.total != null && h.total !== "" ? r1(given) : null, pages: [ref], date: h.date };
+    return { id: delivery.id, delivery, issues, status, rolls, sqm: r1(sqm), paperSqm: h.total != null && h.total !== "" ? r1(given) : null, pages: [ref], date: h.date, replace };
   });
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.pages[0].localeCompare(b.pages[0]));
   return { rows, skipped: [], failed: [], weights: [] };

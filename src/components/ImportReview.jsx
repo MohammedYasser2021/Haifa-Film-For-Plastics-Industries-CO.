@@ -26,9 +26,11 @@ export default function ImportReview({ built, customers, onSaved }) {
   const pick = rows.filter(selectable);
   const allOn = pick.length > 0 && pick.every((r) => chosen.has(r.id));
 
-  const saveRow = async (row, delivery) => {
+  const saveRow = async (row, delivery, replace = null) => {
     setState((p) => ({ ...p, [row.id]: "saving" }));
-    try { await saveDelivery(delivery, true); setState((p) => ({ ...p, [row.id]: "saved" })); return true; }
+    // replace = the saved delivery (same order no. + date) that this one overwrites: same id, so it is an update, not a second copy
+    const d = replace ? { ...delivery, id: replace.id, updatedAt: replace.updatedAt, createdAt: replace.createdAt, receiver: delivery.receiver || replace.receiver, notes: delivery.notes || replace.notes } : delivery;
+    try { await saveDelivery(d, !replace); setState((p) => ({ ...p, [row.id]: "saved" })); return true; }
     catch { setState((p) => ({ ...p, [row.id]: "failed" })); return false; }
   };
   const saveChosen = async () => {
@@ -39,6 +41,10 @@ export default function ImportReview({ built, customers, onSaved }) {
     setSaving(false);
     await onSaved();
     bad ? error(`${t("importSavedN")}: ${ok} · ${t("importFailedN")}: ${bad}`) : success(`${t("importSavedN")}: ${ok}`);
+  };
+  const replaceRow = async (r) => {
+    if (!window.confirm(t("importReplaceAsk"))) return;
+    if (await saveRow(r, r.delivery, r.replace)) { await onSaved(); success(t("importReplaced")); } else error(t("saveError"));
   };
   const saveEdited = async (d) => {
     const row = editing;
@@ -84,7 +90,7 @@ export default function ImportReview({ built, customers, onSaved }) {
                     {state[r.id] === "saving" && <Spinner size={12} />}
                     {st !== "saved" && r.issues.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-slate-500">{r.issues.map((i, k) => <li key={k}>• {fill(t(`iss_${i.code}`), i.args)}</li>)}</ul>}
                   </td>
-                  <td className={td}>{st !== "saved" && <button onClick={() => setEditing(r)} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"><Pencil size={12} />{t("edit")}</button>}</td>
+                  <td className={td}><div className="flex flex-col gap-1">{st !== "saved" && r.replace && <button disabled={state[r.id] === "saving"} onClick={() => replaceRow(r)} className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50">{t("importReplace")}</button>}{st !== "saved" && <button onClick={() => setEditing(r)} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"><Pencil size={12} />{t("edit")}</button>}</div></td>
                 </tr>
               );
             })}
