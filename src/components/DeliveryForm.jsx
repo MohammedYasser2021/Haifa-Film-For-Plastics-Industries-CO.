@@ -3,7 +3,7 @@ import { Plus, Trash2, Lock, Zap } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
-import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, isOther, otherLabel, isAdhesive } from "../lib/utils";
+import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, isOther, otherLabel, isAdhesive, isRealDate } from "../lib/utils";
 import { parseQuickLines } from "../lib/checks";
 
 const base = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -102,7 +102,8 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     });
   };
   const submit = async () => {
-    const ok = d.buyer.trim() && d.items.length && d.items.every((i) => num(i.width) && num(i.length) && num(i.qty) && (!adhesive || num(i.nw)));   // Adhesive Film: the net weight is what is priced
+    const needThick = !adhesive && !isOther(d);   // regular film: thickness is part of the spec
+    const ok = isRealDate(d.date) && d.buyer.trim() && d.items.length && d.items.every((i) => num(i.width) && num(i.length) && num(i.qty) && (!adhesive || num(i.nw)) && (!needThick || num(i.thickness) > 0));   // Adhesive Film: the net weight is what is priced
     if (!ok) return setErr(true);
     setBusy(true);
     const code = customers.find((x) => x.id === d.customerId)?.code || "";

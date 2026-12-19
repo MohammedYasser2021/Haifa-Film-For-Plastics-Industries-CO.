@@ -5,7 +5,7 @@ import { useFeedback } from "./Feedback";
 import Modal from "./Modal";
 import PaymentForm from "./PaymentForm";
 import PayBadge from "./PayBadge";
-import { money } from "../lib/utils";
+import { money, today } from "../lib/utils";
 import { totalsByCurrency, buildStatement, overdueRows, BUCKETS } from "../lib/receivables";
 import { emptyPayment, savePayment, deletePayment } from "../lib/paymentsApi";
 import { statementPdf, downloadBlob, shareStatement } from "../lib/exportStatement";
@@ -36,7 +36,7 @@ export default function PaymentsPage({ customers, payments, ledger, role, missin
   const overdue = overdueRows(accounts, minAge);
   const account = ledger.accounts.find((a) => a.key === open) || null;
 
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  const thisMonth = today().slice(0, 7);
   const collected = payments.filter((p) => p.paidOn.startsWith(thisMonth) && (!curSel || p.currency === curSel)).reduce((m, p) => m.set(p.currency, (m.get(p.currency) || 0) + p.amount), new Map());
 
   const startPay = (seed = {}, lockParty = false) => setForm({ payment: emptyPayment(seed), isNew: true, lockParty });

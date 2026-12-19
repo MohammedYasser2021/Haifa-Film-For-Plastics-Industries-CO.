@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { FileSpreadsheet, Upload } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
+import { today } from "../lib/utils";
 import { buildSalesRows, exportSalesSheet, exportIntoWorkbook, sheetHead } from "../lib/exportSalesSheet";
 
 const sel = "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -10,7 +11,7 @@ export default function SalesSheet({ list, customers }) {
   const { t, m, lang } = useI18n();
   const { success, error } = useFeedback();
   const years = useMemo(() => [...new Set([...list.map((d) => d.date.slice(0, 4)), String(new Date().getFullYear())])].sort().reverse(), [list]);
-  const latest = list.map((d) => d.date).sort().at(-1) || new Date().toISOString().slice(0, 10);
+  const latest = list.map((d) => d.date).sort().at(-1) || today();
   const [year, setYear] = useState(latest.slice(0, 4));
   const [month, setMonth] = useState(+latest.slice(5, 7));
   const [busy, setBusy] = useState(false);

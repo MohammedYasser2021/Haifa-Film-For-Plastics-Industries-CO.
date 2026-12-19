@@ -22,14 +22,14 @@ const SAMPLE_CUSTOMER = "Sample Customer Co";
 // ONE row = ONE item of a delivery note.  Rows with the same `ref` = ONE delivery (the header values are read from its first row).
 export const DELIVERY_COLUMNS = [
   ["ref", "Any text/number that is the same on every row of the SAME delivery note (e.g. 1, 2, 3 ...)", 8],
-  ["date", "Delivery date as text YYYY-MM-DD", 12],
+  ["date", "Delivery date as text YYYY-MM-DD (a real date; a wrong or far-away date is flagged)", 12],
   ["customer", "Buyer name (English or Chinese, as saved in Customers)", 22],
   ["order_no", "Order number, e.g. HF + customer code + date", 16],
   ["product", "Optional free text (empty for normal film)", 12],
   ["color", `One of: ${COLORS.join(" / ")}`, 13],
-  ["logo", `One of: ${LOGOS.join(" / ")}`, 10],
+  ["logo", `REQUIRED. One of: ${LOGOS.join(" / ")}. Empty or anything else -> the row is refused until fixed`, 10],
   ["viscosity", `One of: ${VISCOSITIES.join(" / ")} (empty if not written on the note)`, 11],
-  ["thickness_mic", "Thickness in microns (number)", 14],
+  ["thickness_mic", "REQUIRED. Thickness in microns, a plain number (50). Empty or text -> the row is refused until fixed", 14],
   ["width_m", "Width in METERS (1.24 or 0.07).  A value of 10 or more is read as MILLIMETERS (1240 -> 1.24, 70 -> 0.07)", 10],
   ["length_m", "Meters per roll (number)", 10],
   ["qty", "Number of rolls (number)", 8],
@@ -38,6 +38,20 @@ export const DELIVERY_COLUMNS = [
   ["currency", `One of: ${CURRENCIES.join(" / ")}`, 10],
   ["notes", "Optional note (first row of the delivery)", 20],
   ["sheet_total_sqm", "Optional: total SQM written on the paper (first row of the delivery)", 16],
+];
+
+// Rules for the AI that converts a photo / PDF of a delivery note into this file. They travel INSIDE the sample file (sheet "Claude Rules"),
+// so the person only attaches the photo + this sample; the importer ignores every sheet except "Deliveries".
+export const CLAUDE_RULES = [
+  ["1. File format", "Copy this file. Keep the sheet names and the header row of 'Deliveries' EXACTLY. Delete the sample rows (the ones marked 'Sample - delete'). Leave 'Instructions' and this sheet as they are. One row = one item; rows of the same delivery note share the same ref (1, 2, 3 ...)."],
+  ["2. Dimensions like 70x200", "The FIRST number is the WIDTH in MILLIMETERS, the SECOND is the roll LENGTH in METERS. NEVER read the width as centimeters. width_m = mm / 1000 (70 -> 0.07, 50 -> 0.05, 30 -> 0.03); length_m = 200. A width already written in meters (1.24) stays as it is. Always write width in METERS."],
+  ["3. Check the math BEFORE building the file", "For every row: width_m x length_m x qty must equal the sqm written on the paper (example: 0.07 x 200 x 611 = 8554). The sum of rolls and the sum of sqm must equal the totals written on the paper. If something does not match, STOP and tell the user - do not change the numbers to make them match. Use the unit labels written on the first line of the paper (e.g. 'roll' / 'sqm') to know which column is rolls and which is sqm."],
+  ["4. Paper totals", "sheet_rolls and sheet_total_sqm go ONLY in the first row of each delivery, with the totals exactly as written on the paper."],
+  ["5. Header data", "order_no exactly as written (HF + customer code + date YYYYMMDD, upper case). date as YYYY-MM-DD. customer as written. Put the invoice / note number in notes (e.g. 'Invoice 0054')."],
+  ["6. Color", "From the written name, including Chinese: 乳白 = Milky White, 透明 = Clear, 黑白 = B & W, 蓝 = Blue. Allowed values: Clear / Milky White / B & W / Blue."],
+  ["7. Fields that are not on the paper", "thickness_mic, price, currency, logo, viscosity: write them ONLY if they are written on the paper or the user told you. Otherwise leave them EMPTY - never guess - and list them in your reply so the user can fill them (the system will mark those rows red and ask for them in Edit - it never saves a missing logo / thickness / date as a default). Do not invent a viscosity from codes like '5C' that you cannot read clearly."],
+  ["8. Your reply", "Show a short table: each row (width m, length m, rolls, sqm), the totals, and the unit price total if a price exists. Say clearly what you assumed or could not read. Do not write long explanations."],
+  ["9. If the delivery is already in the system", "Tell the user to use the 'Replace saved delivery' button on the import review screen (same order number + date), or delete the old one first. Otherwise the system marks the new file as a duplicate."],
 ];
 
 export function buildDeliverySample(year = new Date().getFullYear()) {
@@ -67,6 +81,18 @@ export function buildDeliverySample(year = new Date().getFullYear()) {
   rd.addRow(["Rules", "Sheet name must stay exactly: Deliveries.  Row 1 = the column names above (do not rename).  One row = one item.  Rows with the same ref = one delivery.  Delete the sample rows before real use."]);
   rd.getRow(1).font = { bold: true };
   rd.getColumn(1).width = 18; rd.getColumn(2).width = 110;
+
+  // third sheet: the rules for the AI (ignored by the importer)
+  const cr = wb.addWorksheet("Claude Rules");
+  cr.addRow(["INSTRUCTIONS FOR CLAUDE (تعليمات لـ Claude)"]);
+  cr.addRow(["When this file is attached together with a photo of a delivery note, create a NEW import file from the photo, following every rule below. The user does not repeat these rules each time. / لما الملف ده يتبعت مع صورة تسليمة، اعمل ملف import جديد من الصورة بكل القواعد دي."]);
+  CLAUDE_RULES.forEach(([k, v]) => cr.addRow([k, v]));
+  cr.mergeCells("A1:B1"); cr.mergeCells("A2:B2");
+  cr.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  cr.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } };
+  cr.getRow(2).font = { italic: true }; cr.getRow(2).alignment = { wrapText: true, vertical: "top" }; cr.getRow(2).height = 36;
+  cr.getColumn(1).width = 34; cr.getColumn(2).width = 120;
+  cr.eachRow((r, n) => { if (n > 2) { r.getCell(1).font = { bold: true }; r.eachCell((c) => { c.alignment = { wrapText: true, vertical: "top" }; }); r.height = Math.max(30, 15 * Math.ceil(String(r.getCell(2).value).length / 115) + 6); } });
   return wb;
 }
 export async function downloadDeliverySample() {

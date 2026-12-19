@@ -32,7 +32,7 @@ export const totals = (d) => ({
 });
 export const emptyItem = () => ({ id: crypto.randomUUID(), color: COLORS[0], logo: LOGOS[0], viscosity: "M", thickness: "", width: "", length: "", qty: "", price: "" });
 export const emptyDelivery = () => ({
-  kind: "regular", id: crypto.randomUUID(), buyer: "", orderNo: "", date: new Date().toISOString().slice(0, 10),
+  kind: "regular", id: crypto.randomUUID(), buyer: "", orderNo: "", date: localISO(),
   currency: "EGP", items: [emptyItem()], notes: "", receiver: "", measure: "m", unitName: "", measureTotal: "", product: "", sheet: null,
 });
 
@@ -81,7 +81,11 @@ export const specText = (it, key, lang = "en") => {
 };
 
 export const fmt = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
-export const today = () => new Date().toISOString().slice(0, 10);
+// today in the LOCAL time zone (toISOString() is UTC: in Egypt, between 00:00 and 02:00/03:00 it still gives YESTERDAY)
+export const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const today = () => localISO();
+// a real calendar date written YYYY-MM-DD (rejects 2026-02-30, 2026-13-01 ...)
+export const isRealDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]; };
 
 export const duplicateDelivery = (d) => ({
   ...d, id: crypto.randomUUID(), orderNo: "", date: today(), notes: "", receiver: "", measureTotal: "", sheet: null, updatedAt: undefined, createdAt: undefined,

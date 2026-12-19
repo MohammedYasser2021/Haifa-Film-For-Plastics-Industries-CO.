@@ -1,4 +1,4 @@
-import { itemSqm, num, COLORS, VISCOSITIES, normColor } from "./utils";
+import { itemSqm, num, COLORS, VISCOSITIES, CURRENCIES, normColor, isRealDate, today } from "./utils";
 
 // Reads the ORGANIZED sheet (sheet "Deliveries": one row = one item, rows with the same `ref` = one delivery) and builds the same
 // row objects as the PDF reader, so the review table is shared.
@@ -7,7 +7,25 @@ const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff
 // numbers may come as text ("1,2") or the width in mm (1200 -> 1.2 m); the rest of the row is never changed
 const toNum = (v) => { if (v == null || v === "") return v; const n = typeof v === "number" ? v : parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) ? n : v; };
 const toWidthM = (v) => { const n = toNum(v); return typeof n === "number" && n >= 10 ? +(n / 1000).toFixed(4) : n; };
-const cell = (v) => (v && typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : "")) : v);
+const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+// thickness: a number, optionally followed by a unit ("50", "50 mic", "٥٠", "50µm", "50 微米"). Anything else -> NaN (flagged, never saved as 0)
+const toThickness = (v) => {
+  if (v == null || v === "") return null;
+  if (typeof v === "number") return v > 0 ? v : NaN;
+  const m = String(v).replace(/[٠-٩]/g, (c) => AR_DIGITS.indexOf(c)).trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:mic(?:rons?)?|µm|μm|um|微米)?$/i);
+  const n = m ? parseFloat(m[1].replace(",", ".")) : NaN;
+  return n > 0 ? n : NaN;
+};
+// logo: only the clearly written values are accepted; empty or anything else is NOT turned into "No Logo" silently
+const toLogo = (v) => {
+  const s = String(v ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
+  if (/^(no logo|without logo|nologo|بدون لوجو|无印刷|无logo)$/.test(s)) return "No Logo";
+  if (/^(logo|with logo|printed|لوجو|有印刷|有logo)$/.test(s)) return "Logo";
+  return "";
+};
+// Excel date serial (e.g. 46373) -> YYYY-MM-DD
+const serialToISO = (n) => new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10);
+const cell = (v) => (v instanceof Date ? v : v && typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : "")) : v);
 
 export async function readOrganizedFile(file) {
   const ExcelJS = (await import("exceljs")).default;
@@ -22,10 +40,14 @@ export async function readOrganizedFile(file) {
   ws.eachRow({ includeEmpty: false }, (row, n) => {
     if (n === 1) return;
     const g = (k) => (head[k] ? cell(row.getCell(head[k]).value) : null);
-    if (g("ref") == null || g("ref") === "") return;
-    rows.push({ line: n, ref: String(g("ref")), date: g("date") instanceof Date ? g("date").toISOString().slice(0, 10) : String(g("date") ?? "").trim(),
+    let ref = g("ref");
+    if (ref == null || ref === "") {
+      if (!["width_m", "length_m", "qty"].some((k) => g(k) != null && g(k) !== "")) return;   // a truly empty row
+      ref = `(no ref) row ${n}`;                                                                  // a row with data but no ref is shown as its own (incomplete) delivery, never dropped
+    }
+    rows.push({ line: n, ref: String(ref), date: g("date") instanceof Date ? g("date").toISOString().slice(0, 10) : (typeof g("date") === "number" && g("date") > 20000 && g("date") < 80000) ? serialToISO(g("date")) : String(g("date") ?? "").trim(),
       customer: String(g("customer") ?? "").trim(), order: String(g("order_no") ?? "").trim().toUpperCase(), color: String(g("color") ?? "").trim(),
-      logo: String(g("logo") ?? "").trim(), viscosity: String(g("viscosity") ?? "").trim(), thickness: g("thickness_mic"), width: toWidthM(g("width_m")), length: toNum(g("length_m")),
+      logo: String(g("logo") ?? "").trim(), viscosity: String(g("viscosity") ?? "").trim(), thickness: toThickness(g("thickness_mic")), width: toWidthM(g("width_m")), length: toNum(g("length_m")),
       qty: toNum(g("qty")), product: String(g("product") ?? "").trim(), sheetRolls: toNum(g("sheet_rolls")), price: g("price"), currency: String(g("currency") ?? "").trim().toUpperCase(), notes: String(g("notes") ?? "").trim(), total: g("sheet_total_sqm") });
   });
   return rows;
@@ -46,21 +68,39 @@ export function buildExcelRows(records, { customers, existing, source }) {
     const buyer = cust ? cust.nameEn : h.customer;
     if (!buyer) add("noBuyer", "error"); else if (!cust) add("newCustomer");
     if (!h.order) add("noOrder");   // a note may really have no order number (the sheet then shows it empty): warn, but still allow saving
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(h.date)) add("badDate", "error", h.date);
+    if (!isRealDate(h.date)) add("badDate", "error", h.date);
+    else { const days = (Date.parse(h.date) - Date.parse(today())) / 86400000; if (days > 7 || days < -400) add("oddDate", "warn", h.date); }   // a typo in the year/month is the usual mistake
+
+    // rows of ONE delivery must agree on date / customer / order: the header is read from the first row only
+    const diff = (k) => recs.some((r) => r[k] && r[k] !== h[k]);
+    if (diff("date") || diff("customer") || diff("order")) add("mixedHeader", "error", ref);
+    if (cust && h.customer && norm(cust.nameEn) !== norm(h.customer) && !(cust.nameZh && norm(cust.nameZh) === norm(h.customer))) add("customerGuessed", "warn", h.customer, cust.nameEn);
 
     const items = recs.map((r) => {
       const color = COLORS.find((c) => norm(c) === norm(normColor(r.color))) || "";
       if (!color) add("noColor", "error", r.line);
       const visc = VISCOSITIES.find((v) => v.toLowerCase() === r.viscosity.toLowerCase()) || "";
-      return { id: crypto.randomUUID(), color: color || COLORS[0], logo: /^logo$/i.test(r.logo) ? "Logo" : "No Logo", viscosity: visc,
-        thickness: r.thickness != null && r.thickness !== "" ? String(r.thickness) : "", width: String(r.width ?? ""), length: String(r.length ?? ""), qty: String(r.qty ?? ""),
+      if (r.viscosity && !visc) add("badViscosity", "warn", r.line, r.viscosity);   // written but unknown: it used to vanish silently
+      const w = typeof r.width === "number" ? r.width : NaN, L = typeof r.length === "number" ? r.length : NaN;
+      if (w > 3 || (w > 0 && w < 0.005)) add("oddWidth", "warn", r.line, r.width);   // e.g. 7 (meaning 70 mm?) is read as 7 METERS
+      if (L > 0 && (L < 10 || L > 10000)) add("oddLength", "warn", r.line, r.length);
+      if (typeof r.qty === "number" && !Number.isInteger(r.qty)) add("fracRolls", "warn", r.line, r.qty);
+      const logo = toLogo(r.logo);
+      if (!logo) add("noLogo", "error", r.line);
+      if (r.thickness == null) add("noThickness", "error", r.line); else if (Number.isNaN(r.thickness)) add("badThickness", "error", r.line);
+      return { id: crypto.randomUUID(), color: color || COLORS[0], logo: logo || "No Logo", viscosity: visc,
+        thickness: typeof r.thickness === "number" && r.thickness > 0 ? String(r.thickness) : "", width: String(r.width ?? ""), length: String(r.length ?? ""), qty: String(r.qty ?? ""),
         price: r.price != null && r.price !== "" ? String(r.price) : "" };
     });
     if (items.some((i) => !num(i.width) || !num(i.length) || !num(i.qty))) add("lineIncomplete", "error", items.filter((i) => !num(i.width) || !num(i.length) || !num(i.qty)).length);
-    if (items.some((i) => !i.thickness)) add("noThickness");
 
     const sqm = items.reduce((s, i) => s + itemSqm(i), 0), rolls = items.reduce((s, i) => s + num(i.qty), 0);
     const given = num(h.total);
+    if (typeof h.sheetRolls === "number" && h.sheetRolls !== rolls) add("rollsMismatch", "warn", h.sheetRolls, rolls);
+    const hasPrice = items.some((i) => num(i.price) > 0);
+    if (!hasPrice) add("noPrice", "warn");
+    else if (!h.currency) add("noCurrency", "warn");
+    if (h.currency && !CURRENCIES.includes(h.currency)) add("badCurrency", "error", h.currency);
     if (h.total != null && h.total !== "" && Math.abs(given - sqm) > 0.05) add("totalMismatch", "warn", r1(given), r1(sqm));
 
     const same = existing.filter((e) => e.orderNo === h.order && e.date === h.date);

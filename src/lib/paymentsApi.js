@@ -1,8 +1,9 @@
 import { supabase } from "./supabase";
+import { today as todayLocal } from "./utils";
 
 const T = "payments";
 export const METHODS = ["cash", "transfer", "cheque", "other"];
-export const emptyPayment = (seed = {}) => ({ id: crypto.randomUUID(), customerId: null, buyer: "", deliveryId: "", currency: "EGP", amount: "", paidOn: new Date().toISOString().slice(0, 10), method: "cash", reference: "", notes: "", ...seed });
+export const emptyPayment = (seed = {}) => ({ id: crypto.randomUUID(), customerId: null, buyer: "", deliveryId: "", currency: "EGP", amount: "", paidOn: todayLocal(), method: "cash", reference: "", notes: "", ...seed });
 
 export const fromRow = (r) => ({ id: r.id, customerId: r.customer_id, buyer: r.buyer || "", deliveryId: r.delivery_id || "", currency: r.currency, amount: Number(r.amount), paidOn: r.paid_on, method: r.method, reference: r.reference || "", notes: r.notes || "", createdAt: r.created_at });
 const toRow = (p) => ({ id: p.id, customer_id: p.customerId || null, buyer: String(p.buyer || "").trim(), delivery_id: p.deliveryId || null, currency: p.currency, amount: Number(p.amount), paid_on: p.paidOn, method: p.method, reference: String(p.reference || "").trim(), notes: String(p.notes || "").trim(), updated_at: new Date().toISOString() });
