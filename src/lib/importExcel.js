@@ -21,6 +21,8 @@ const toLogo = (v) => {
   const s = String(v ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
   if (/^(no logo|without logo|nologo|بدون لوجو|无印刷|无logo)$/.test(s)) return "No Logo";
   if (/^(logo|with logo|printed|لوجو|有印刷|有logo)$/.test(s)) return "Logo";
+  const m = String(v ?? "").trim().match(/^(?:logo|لوجو|有印刷)\s*[:：-]\s*(.+)$/i);   // "Logo: Alpha" -> brand kept
+  if (m) return `Logo:${m[1].trim()}`;
   return "";
 };
 // Excel date serial (e.g. 46373) -> YYYY-MM-DD

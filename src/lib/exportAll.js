@@ -31,7 +31,7 @@ export async function exportAllExcel(list, customers) {
       r.getCell(15).value = { formula: `M${n}*N${n}`, result: itemTotal(i) };
     });
   });
-  ws.columns.forEach((c, i) => { c.width = [16, 20, 18, 13, 9, 14, 10, 10, 11, 10, 10, 10, 12, 11, 14, 24, 16, 22][i]; });
+  ws.columns.forEach((c, i) => { c.width = [16, 20, 18, 13, 9, 14, 24, 10, 11, 10, 10, 10, 12, 11, 14, 24, 16, 22][i]; });
   ws.views = [{ state: "frozen", ySplit: 1 }];
   ws.autoFilter = { from: "A1", to: "R1" };
 

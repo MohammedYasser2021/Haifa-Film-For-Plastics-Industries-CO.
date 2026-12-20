@@ -3,7 +3,7 @@ import { Plus, Trash2, Lock, Zap } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
-import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, isOther, otherLabel, isAdhesive, isRealDate } from "../lib/utils";
+import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, logoBrand, logoFull, makeLogo, isOther, otherLabel, isAdhesive, isRealDate } from "../lib/utils";
 import { parseQuickLines } from "../lib/checks";
 
 const base = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -14,6 +14,16 @@ function Field({ label, children, className = "" }) {
 }
 function Select({ value, options, onChange, render = (x) => x }) {
   return <select className={base} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((x) => <option key={x} value={x}>{render(x)}</option>)}</select>;
+}
+// Logo dropdown + (only when "Logo" is chosen) a free text box for the brand name -> stored as "Logo:Brand"
+function LogoField({ value, onChange, mixed, render }) {
+  const isLogo = !mixed && logoBase(value) === "Logo";
+  return (
+    <div className="space-y-2">
+      <Select value={mixed ? "" : logoBase(value)} options={mixed ? ["", ...LOGOS] : LOGOS} render={render} onChange={(v) => onChange(makeLogo(v, ""))} />
+      {isLogo && <input type="text" className={base} value={logoBrand(value)} placeholder="Brand name (e.g. Alpha)" onChange={(e) => onChange(makeLogo("Logo", e.target.value))} />}
+    </div>
+  );
 }
 function NumInput({ value, onChange, suffix, placeholder, field }) {
   return (
@@ -31,7 +41,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
   const { t, o, c } = useI18n();
   const [d, setD] = useState(() => {
     const c = structuredClone(initial);
-    c.items = c.items.map((i) => ({ ...i, logo: logoBase(i.logo) }));   // brand names were removed: "Logo:Brand" -> "Logo"
+    c.items = c.items.map((i) => ({ ...i, logo: logoFull(i.logo) }));   // "Logo:Brand" keeps its brand
     const code = customers.find((x) => x.id === c.customerId)?.code;
     if (!c.orderNo && code && !c.createdAt) c.orderNo = `HF${code}`;   // e.g. duplicated delivery keeps its prefix
     return c;
@@ -109,7 +119,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     const code = customers.find((x) => x.id === d.customerId)?.code || "";
     let order = d.orderNo.trim().toUpperCase();
     if (order === "HF" || order === `HF${code.toUpperCase()}`) order = "";   // only the auto-filled prefix = no order number
-    try { await onSave({ ...d, buyer: d.buyer.trim(), orderNo: order }); } finally { setBusy(false); }
+    try { await onSave({ ...d, buyer: d.buyer.trim(), orderNo: order, items: d.items.map((i) => ({ ...i, logo: logoFull(i.logo) })) }); } finally { setBusy(false); }
   };
 
   return (
@@ -133,7 +143,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
           <p className="mb-3 mt-1 text-xs text-slate-400">{t("allRowsHint")}</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={t("color")}><Select value={common("color")} options={common("color") === "" ? ["", ...COLORS] : COLORS} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("color", v)} /></Field>
-            <Field label={t("logo")}><Select value={common("logo") === "" ? "" : logoBase(common("logo"))} options={common("logo") === "" ? ["", ...LOGOS] : LOGOS} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
+            <Field label={t("logo")}><LogoField value={common("logo")} mixed={common("logo") === ""} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
             <Field label={t("viscosity")}><Select value={common("viscosity")} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => setAll("viscosity", v)} /></Field>
             <Field label={t("thickness")}><NumInput value={common("thickness")} suffix="mic" placeholder="35" onChange={(v) => setAll("thickness", v)} /></Field>
             <Field label={adhesive ? t("priceKg") : t("price")}><NumInput value={common("price")} suffix={adhesive ? `${d.currency}/kg` : d.currency} onChange={(v) => setAll("price", v)} /></Field>
@@ -173,7 +183,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
               </div>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Field label={t("color")}><Select value={i.color} options={COLORS} render={o} onChange={(v) => upItem(i.id, "color", v)} /></Field>
-                <Field label={t("logo")}><Select value={logoBase(i.logo)} options={LOGOS} render={o} onChange={(v) => upItem(i.id, "logo", v)} /></Field>
+                <Field label={t("logo")}><LogoField value={i.logo} render={o} onChange={(v) => upItem(i.id, "logo", v)} /></Field>
                 <Field label={t("viscosity")}><Select value={i.viscosity} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => upItem(i.id, "viscosity", v)} /></Field>
                 <Field label={t("thickness")}><NumInput value={i.thickness} suffix="mic" placeholder="35" onChange={(v) => upItem(i.id, "thickness", v)} /></Field>
                 <Field label={t("width")}><NumInput field="width" value={i.width} suffix={t("meter")} onChange={(v) => upItem(i.id, "width", v)} /></Field>

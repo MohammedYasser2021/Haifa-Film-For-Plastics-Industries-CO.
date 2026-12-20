@@ -5,11 +5,36 @@ const FONT = "微软雅黑";
 const thin = { style: "thin" };
 const BORDER = { top: thin, left: thin, bottom: thin, right: thin };
 
+// ---- Logo column (B): the brand name ("Logo\nCladding Pro") must never be cut off ----
+// width of a text in Excel "characters" (a Chinese character is about twice as wide as a Latin one)
+const textW = (s) => [...String(s)].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 2 : 1.1), 0);
+const LOGO_MIN_W = 9.5, LOGO_MAX_W = 28, LINE_H = 13, ROW_H = 23;
+const logoTexts = (d, lang) => d.items.map((it) => specText(it, "logo", lang));
+// column width that fits the longest line of every logo text of this delivery (never narrower than before)
+const logoWidth = (d, lang) => Math.min(LOGO_MAX_W, Math.max(LOGO_MIN_W, ...logoTexts(d, lang).flatMap((t) => t.split("\n").map((l) => textW(l) + 2))));
+// number of visible lines of one logo text at a given column width
+const logoLines = (t, w) => t.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(textW(l) / Math.max(1, w - 1.5))), 0);
+// widens column B (keeping the widest of several deliveries written on the same sheet)
+const fitLogoColumn = (ws, d, lang, prevW) => { ws.getColumn(2).width = Math.max(prevW || 0, logoWidth(d, lang)); };
+// after the data rows are written: makes every row (or merged group of rows) tall enough for its logo text
+const fitLogoRows = (ws, d, lang, first, spans) => {
+  const w = ws.getColumn(2).width;
+  d.items.forEach((it, idx) => {
+    const n = spans.logo[idx];
+    if (!(n > 0)) return;
+    const need = logoLines(specText(it, "logo", lang), w) * LINE_H + 4;
+    const each = Math.max(ROW_H, need / n);
+    for (let k = 0; k < n; k++) { const row = ws.getRow(first + idx + k); row.height = Math.max(row.height || 0, each); }
+  });
+};
+
 // lang: the values (colour, logo, viscosity, thickness unit, currency, date format, buyer) follow the language of the app
 // writes one delivery note into ws starting after row "o"; returns its last row
 export function writeDelivery(ws, d, { lang = "en", buyer } = {}, o = 0) {
   if (isAdhesive(d)) return writeAdhesiveDelivery(ws, d, { lang, buyer }, o);
+  const prevLogoW = ws.getColumn(2).width;
   [11.9, 9.5, 9.5, 11.5, 12.54, 9.5, 11, 15, 15, 22].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  fitLogoColumn(ws, d, lang, prevLogoW);
   const cur = curText(d.currency, lang);
   const money = `#,##0.00" ${cur}"`;   // currency on the RIGHT of the number
   const set = (addr, value, { size = 10, bold = false, color, fill, align = "center", wrap = false, fmt } = {}) => {
@@ -58,6 +83,7 @@ export function writeDelivery(ws, d, { lang = "en", buyer } = {}, o = 0) {
     set(`I${r}`, num(it.price), { fmt: money });
     set(`J${r}`, { formula: `H${r}*I${r}`, result: itemTotal(it) }, { fmt: money });
   });
+  fitLogoRows(ws, d, lang, first, spans);
 
   // total row
   const last = first + d.items.length - 1, tr = last + 1, T = totals(d);
@@ -83,7 +109,9 @@ export function writeDelivery(ws, d, { lang = "en", buyer } = {}, o = 0) {
 
 // ADHESIVE FILM delivery note: 11 columns (Gross Weight + Net Weight instead of Total SQM); the total = Net Weight x unit price per kg
 function writeAdhesiveDelivery(ws, d, { lang = "en", buyer } = {}, o = 0) {
+  const prevLogoW = ws.getColumn(2).width;
   [11.9, 9.5, 9.5, 11.5, 12.54, 9.5, 11, 12, 12, 13.5, 20].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  fitLogoColumn(ws, d, lang, prevLogoW);
   const cur = curText(d.currency, lang);
   const money = `#,##0.00" ${cur}"`;
   const set = (addr, value, { size = 10, bold = false, color, fill, align = "center", wrap = false, fmt } = {}) => {
@@ -128,6 +156,7 @@ function writeAdhesiveDelivery(ws, d, { lang = "en", buyer } = {}, o = 0) {
     set(`J${r}`, num(it.price), { fmt: money });
     set(`K${r}`, { formula: `I${r}*J${r}`, result: itemTotal(it) }, { fmt: money });
   });
+  fitLogoRows(ws, d, lang, first, spans);
 
   const last = first + d.items.length - 1, tr = last + 1, T = totals(d);
   const red = { bold: true, color: "FFC00000", fill: "FFBFBFBF" };

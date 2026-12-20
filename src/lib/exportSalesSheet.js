@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { num, itemSqm, logoBase, isOther, otherLabel } from "./utils";
+import { num, itemSqm, logoFull, isOther, otherLabel } from "./utils";
 
 // Builds the monthly "销售出库" sheet from the deliveries saved in the system.
 // Layout, fonts, widths, heights, merges and the 合计 row copy the Excel sheet used by the warehouse.
@@ -31,7 +31,7 @@ export function buildSalesRows(list, customers, year, month, lang = "zh") {
     // one row per width inside each section (same color/logo/viscosity/thickness); ONE merged sqm total for the whole delivery
     const sections = new Map();
     d.items.forEach((it) => {
-      const k = [it.color, logoBase(it.logo), it.viscosity, it.thickness].join("|");
+      const k = [it.color, logoFull(it.logo), it.viscosity, it.thickness].join("|");
       if (!sections.has(k)) sections.set(k, { it, widths: new Map() });
       const s = sections.get(k);
       s.widths.set(mm(it.width), (s.widths.get(mm(it.width)) || 0) + num(it.qty));

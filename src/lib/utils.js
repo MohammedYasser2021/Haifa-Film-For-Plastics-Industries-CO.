@@ -6,8 +6,13 @@ export const LOGOS = ["No Logo", "Logo"];
 export const VISCOSITIES = ["Low", "M", "H", "SH", "SSH"];
 export const VISCOSITY_OPTIONS = ["", ...VISCOSITIES];   // "" = nothing written on the delivery note (left empty in the monthly sheet)
 
-// The logo field is "No Logo" | "Logo". logoBase also cleans old saved values like "Logo:Brand" (brand names were removed) back to "Logo".
+// The logo field is "No Logo" | "Logo" | "Logo:Brand" (the brand name is typed by the user, e.g. "Logo:Alpha").
+// logoBase = "Logo" | "No Logo" (used for the dropdown and the filters); logoBrand = the typed brand ("" if none);
+// logoFull = the normalised stored value; makeLogo builds it from the dropdown + the brand text.
 export const logoBase = (v) => (String(v || "").startsWith("Logo") ? "Logo" : "No Logo");
+export const logoBrand = (v) => { const s = String(v || ""); return s.startsWith("Logo") ? s.replace(/^Logo\s*[:：-]?\s*/, "") : ""; };
+export const logoFull = (v) => (logoBase(v) === "Logo" ? (logoBrand(v).trim() ? `Logo:${logoBrand(v).trim()}` : "Logo") : "No Logo");
+export const makeLogo = (base, brand) => (base === "Logo" ? (String(brand || "").trim() ? `Logo:${brand}` : "Logo") : base === "" ? "" : "No Logo");
 export const CURRENCIES = ["EGP", "USD", "CNY", "EUR", "GBP", "SAR", "AED"];
 
 export const num = (v) => parseFloat(v) || 0;
@@ -42,7 +47,7 @@ export const cnDate = (iso) => { const [, m, d] = iso.split("-"); return `${+m}�
 
 // groups consecutive identical rows (color/logo/viscosity/thickness) -> used for merged cells like the original sheet
 export const specSpans = (items) => {
-  const key = (i) => [i.color, logoBase(i.logo), i.viscosity, i.thickness].join("|");
+  const key = (i) => [i.color, logoFull(i.logo), i.viscosity, i.thickness].join("|");
   const spans = items.map(() => 0);
   let start = 0;
   items.forEach((it, idx) => {
@@ -57,7 +62,7 @@ export const colSpans = (items, key) => {
   const spans = items.map(() => 0);
   let start = 0;
   items.forEach((it, idx) => {
-    const v = (x) => (key === "logo" ? logoBase(x.logo) : String(x[key]));
+    const v = (x) => (key === "logo" ? logoFull(x.logo) : String(x[key]));
     if (idx > 0 && v(it) === v(items[idx - 1])) spans[start]++;
     else { start = idx; spans[idx] = 1; }
   });
@@ -76,7 +81,7 @@ export const dateText = (iso, lang = "en") => { const [y, m, d] = iso.split("-")
 // the text of one spec cell in a delivery sheet (Excel / PDF), in the chosen language
 export const specText = (it, key, lang = "en") => {
   if (key === "thickness") return lang === "zh" ? `${it.thickness} 微米` : `${it.thickness} mic`;
-  if (key === "logo") return optText(logoBase(it.logo), lang);
+  if (key === "logo") { const b = logoBrand(it.logo).trim(); return b ? `${optText("Logo", lang)}\n${b}` : optText(logoBase(it.logo), lang); }
   return optText(it[key], lang);
 };
 
