@@ -1,4 +1,5 @@
 import { itemSqm, num, COLORS, VISCOSITIES, CURRENCIES, normColor, isRealDate, today } from "./utils";
+import { summarize } from "./missing";
 
 // Reads the ORGANIZED sheet (sheet "Deliveries": one row = one item, rows with the same `ref` = one delivery) and builds the same
 // row objects as the PDF reader, so the review table is shared.
@@ -42,6 +43,7 @@ export async function readOrganizedFile(file) {
   ws.eachRow({ includeEmpty: false }, (row, n) => {
     if (n === 1) return;
     const g = (k) => (head[k] ? cell(row.getCell(head[k]).value) : null);
+    const brandCol = g("logo_brand") ?? g("brand") ?? g("logo_name");   // the brand written on the note (optional column; older files have none)
     let ref = g("ref");
     if (ref == null || ref === "") {
       if (!["width_m", "length_m", "qty"].some((k) => g(k) != null && g(k) !== "")) return;   // a truly empty row
@@ -49,7 +51,7 @@ export async function readOrganizedFile(file) {
     }
     rows.push({ line: n, ref: String(ref), date: g("date") instanceof Date ? g("date").toISOString().slice(0, 10) : (typeof g("date") === "number" && g("date") > 20000 && g("date") < 80000) ? serialToISO(g("date")) : String(g("date") ?? "").trim(),
       customer: String(g("customer") ?? "").trim(), order: String(g("order_no") ?? "").trim().toUpperCase(), color: String(g("color") ?? "").trim(),
-      logo: String(g("logo") ?? "").trim(), viscosity: String(g("viscosity") ?? "").trim(), thickness: toThickness(g("thickness_mic")), width: toWidthM(g("width_m")), length: toNum(g("length_m")),
+      logo: String(g("logo") ?? "").trim(), logoBrand: String(brandCol ?? "").replace(/\s+/g, " ").trim(), viscosity: String(g("viscosity") ?? "").trim(), thickness: toThickness(g("thickness_mic")), width: toWidthM(g("width_m")), length: toNum(g("length_m")),
       qty: toNum(g("qty")), product: String(g("product") ?? "").trim(), sheetRolls: toNum(g("sheet_rolls")), price: g("price"), currency: String(g("currency") ?? "").trim().toUpperCase(), notes: String(g("notes") ?? "").trim(), total: g("sheet_total_sqm") });
   });
   return rows;
@@ -78,22 +80,35 @@ export function buildExcelRows(records, { customers, existing, source }) {
     if (diff("date") || diff("customer") || diff("order")) add("mixedHeader", "error", ref);
     if (cust && h.customer && norm(cust.nameEn) !== norm(h.customer) && !(cust.nameZh && norm(cust.nameZh) === norm(h.customer))) add("customerGuessed", "warn", h.customer, cust.nameEn);
 
+    let bareLogo = 0;   // rows with "Logo" but no brand name
+    const flags = [];   // per row: what the note did not say (-> the "missing information" list / the message to the factory)
     const items = recs.map((r) => {
+      const miss = new Set(); flags.push(miss);
       const color = COLORS.find((c) => norm(c) === norm(normColor(r.color))) || "";
-      if (!color) add("noColor", "error", r.line);
+      if (!color) { add("noColor", "warn", r.line); miss.add("color"); }
       const visc = VISCOSITIES.find((v) => v.toLowerCase() === r.viscosity.toLowerCase()) || "";
+      if (!visc) miss.add("viscosity");
       if (r.viscosity && !visc) add("badViscosity", "warn", r.line, r.viscosity);   // written but unknown: it used to vanish silently
       const w = typeof r.width === "number" ? r.width : NaN, L = typeof r.length === "number" ? r.length : NaN;
       if (w > 3 || (w > 0 && w < 0.005)) add("oddWidth", "warn", r.line, r.width);   // e.g. 7 (meaning 70 mm?) is read as 7 METERS
       if (L > 0 && (L < 10 || L > 10000)) add("oddLength", "warn", r.line, r.length);
       if (typeof r.qty === "number" && !Number.isInteger(r.qty)) add("fracRolls", "warn", r.line, r.qty);
-      const logo = toLogo(r.logo);
-      if (!logo) add("noLogo", "error", r.line);
-      if (r.thickness == null) add("noThickness", "error", r.line); else if (Number.isNaN(r.thickness)) add("badThickness", "error", r.line);
+      let logo = toLogo(r.logo);
+      // brand column: a brand written on the note means the row HAS a logo. Logo / empty + brand -> "Logo:Brand".
+      // "No Logo" + a brand is a contradiction: the row is refused until the person decides (the brand is kept in the form).
+      if (r.logoBrand) {
+        if (logo === "No Logo") add("logoConflict", "error", r.line, r.logoBrand);
+        logo = `Logo:${r.logoBrand}`;
+      }
+      if (!logo) { add("noLogo", "warn", r.line); miss.add("logo"); }
+      else if (logo === "Logo") { bareLogo++; miss.add("brand"); }
+      if (r.thickness == null) add("noThickness", "warn", r.line); else if (Number.isNaN(r.thickness)) add("badThickness", "warn", r.line);
+      if (!(r.thickness > 0)) miss.add("thickness");
       return { id: crypto.randomUUID(), color: color || COLORS[0], logo: logo || "No Logo", viscosity: visc,
         thickness: typeof r.thickness === "number" && r.thickness > 0 ? String(r.thickness) : "", width: String(r.width ?? ""), length: String(r.length ?? ""), qty: String(r.qty ?? ""),
         price: r.price != null && r.price !== "" ? String(r.price) : "" };
     });
+    if (bareLogo) add("logoNoBrand", "warn", bareLogo);   // soft reminder only: some notes really do not write the brand
     if (items.some((i) => !num(i.width) || !num(i.length) || !num(i.qty))) add("lineIncomplete", "error", items.filter((i) => !num(i.width) || !num(i.length) || !num(i.qty)).length);
 
     const sqm = items.reduce((s, i) => s + itemSqm(i), 0), rolls = items.reduce((s, i) => s + num(i.qty), 0);
@@ -121,11 +136,17 @@ export function buildExcelRows(records, { customers, existing, source }) {
     if (h.total != null && h.total !== "" && r1(given) !== r1(sqm)) sheet.sqm = r1(given);
     if (paperRolls != null && paperRolls !== rolls) sheet.rolls = paperRolls;
     if (Object.keys(sheet).length) { sheet.calcSqm = r1(sqm); sheet.calcRolls = rolls; }
-    const delivery = { id: crypto.randomUUID(), buyer, customerId: cust?.id || "", orderNo: h.order, date: h.date,
+    // colour / logo that the note did not say are saved with a placeholder (Clear / No Logo) and remembered here, so the delivery still shows as "missing" until it is answered
+    const unk = {};
+    for (const f of ["color", "logo"]) {
+      const rowsF = flags.map((s, i) => (s.has(f) ? i + 1 : 0)).filter(Boolean);
+      if (rowsF.length) unk[f] = { rows: rowsF, val: items[rowsF[0] - 1][f] };
+    }
+    const delivery = { id: crypto.randomUUID(), unk: Object.keys(unk).length ? unk : null, buyer, customerId: cust?.id || "", orderNo: h.order, date: h.date,
       currency: h.currency || "EGP", items, notes: h.notes || "", receiver: "", measure: "m", unitName: "", measureTotal: "",
       product: h.product, sheet: Object.keys(sheet).length ? sheet : null };
     const status = issues.some((i) => i.level === "dup") ? "dup" : issues.some((i) => i.level === "error") ? "error" : issues.length ? "review" : "ok";
-    return { id: delivery.id, delivery, issues, status, rolls, sqm: r1(sqm), paperSqm: h.total != null && h.total !== "" ? r1(given) : null, pages: [ref], date: h.date, replace };
+    return { id: delivery.id, delivery, issues, status, rolls, sqm: r1(sqm), paperSqm: h.total != null && h.total !== "" ? r1(given) : null, pages: [ref], date: h.date, replace, missing: summarize(!h.order, flags) };
   });
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.pages[0].localeCompare(b.pages[0]));
   return { rows, skipped: [], failed: [], weights: [] };

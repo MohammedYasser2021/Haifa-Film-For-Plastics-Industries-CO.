@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Plus, Trash2, Lock, Zap } from "lucide-react";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
+import { Plus, Trash2, Lock, Zap, Tag, Pencil, Check, X } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
@@ -15,13 +16,95 @@ function Field({ label, children, className = "" }) {
 function Select({ value, options, onChange, render = (x) => x }) {
   return <select className={base} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((x) => <option key={x} value={x}>{render(x)}</option>)}</select>;
 }
-// Logo dropdown + (only when "Logo" is chosen) a free text box for the brand name -> stored as "Logo:Brand"
-function LogoField({ value, onChange, mixed, render }) {
+// ---- Logo: dropdown (Logo / No Logo) + a small popover to type the brand name -> stored as "Logo:Brand" ----
+// Brands typed before are remembered on this device and offered as chips (keeps the spelling the same: "Cladding PRO", not "cladding pro").
+const BRAND_KEY = "deliveryLogoBrands";
+let knownBrands = (() => { try { const a = JSON.parse(localStorage.getItem(BRAND_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } })();
+const rememberBrand = (b) => {
+  const v = String(b || "").trim();
+  if (!v) return;
+  knownBrands = [v, ...knownBrands.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 30);
+  try { localStorage.setItem(BRAND_KEY, JSON.stringify(knownBrands)); } catch { /* storage may be blocked: the chips just are not kept */ }
+};
+const POP_W = 272, POP_H = 210;
+
+function BrandPopover({ anchor, value, onChange, onClose, extra }) {
+  const { t } = useI18n();
+  const box = useRef(null);
+  const [pos, setPos] = useState(null);
+  // fixed position under the field (or above it when there is no room); follows the page while it scrolls / resizes
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = anchor.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom > POP_H + 16;
+      const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - POP_W - 8));
+      setPos({ left, top: below ? r.bottom + 10 : r.top - 10, up: !below, arrow: Math.min(POP_W - 24, Math.max(14, r.left + 22 - left)) });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+  }, [anchor]);
+  useEffect(() => {
+    const down = (e) => { if (!box.current?.contains(e.target) && !anchor.current?.contains(e.target)) onClose(); };
+    document.addEventListener("mousedown", down);
+    document.addEventListener("touchstart", down);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("touchstart", down); };
+  }, [anchor, onClose]);
+
+  const typed = value.trim().toLowerCase();
+  const chips = [...new Set([...extra, ...knownBrands])].filter((b) => b.toLowerCase() !== typed && (!typed || b.toLowerCase().includes(typed))).slice(0, 8);
+  if (!pos) return null;
+  return createPortal(
+    <div ref={box} role="dialog" aria-label={t("brandTitle")}
+      style={{ position: "fixed", left: pos.left, top: pos.top, width: POP_W, zIndex: 80, transform: pos.up ? "translateY(-100%)" : undefined }}
+      className="rounded-xl border border-slate-200 bg-white p-3 text-slate-700 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <span aria-hidden style={{ left: pos.arrow }} className={`absolute h-3 w-3 -translate-x-1/2 rotate-45 border-slate-200 bg-white ${pos.up ? "-bottom-1.5 border-b border-r" : "-top-1.5 border-l border-t"}`} />
+      <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Tag size={13} className="text-sky-600" />{t("brandTitle")}</div>
+      <div className="relative">
+        <input autoFocus type="text" value={value} maxLength={40} placeholder={t("brandPlaceholder")} className={`${base} pe-8`}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onClose(); } }} />
+        {value && <button type="button" title={t("brandClear")} onClick={() => onChange("")} className="absolute inset-y-0 end-2 flex items-center text-slate-300 hover:text-slate-500"><X size={14} /></button>}
+      </div>
+      {chips.length > 0 && (
+        <div className="mt-2">
+          <div className="mb-1 text-[11px] text-slate-400">{t("brandRecent")}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {chips.map((b) => <button key={b} type="button" onClick={() => { onChange(b); onClose(); }} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700">{b}</button>)}
+          </div>
+        </div>
+      )}
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <span className="text-[11px] leading-snug text-slate-400">{t("brandHint")}</span>
+        <button type="button" onClick={onClose} className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-sky-700"><Check size={12} />{t("brandDone")}</button>
+      </div>
+    </div>, document.body);
+}
+
+function LogoField({ value, onChange, mixed, render, brands = [] }) {
+  const { t } = useI18n();
   const isLogo = !mixed && logoBase(value) === "Logo";
+  const brand = logoBrand(value);
+  const [open, setOpen] = useState(false);
+  const anchor = useRef(null);
+  const close = () => { rememberBrand(brand); setOpen(false); };
+  const closeRef = useRef(close); closeRef.current = close;
   return (
-    <div className="space-y-2">
-      <Select value={mixed ? "" : logoBase(value)} options={mixed ? ["", ...LOGOS] : LOGOS} render={render} onChange={(v) => onChange(makeLogo(v, ""))} />
-      {isLogo && <input type="text" className={base} value={logoBrand(value)} placeholder="Brand name (e.g. Alpha)" onChange={(e) => onChange(makeLogo("Logo", e.target.value))} />}
+    <div ref={anchor}>
+      <Select value={mixed ? "" : logoBase(value)} options={mixed ? ["", ...LOGOS] : LOGOS} render={render}
+        onChange={(v) => { onChange(makeLogo(v, "")); setOpen(v === "Logo"); }} />
+      {isLogo && (
+        <button type="button" onClick={() => (open ? close() : setOpen(true))}
+          className={`mt-1.5 flex w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-start text-xs transition ${brand.trim() ? "border-sky-200 bg-sky-50 font-medium text-sky-800 hover:bg-sky-100" : "border-dashed border-slate-300 text-slate-400 hover:border-sky-300 hover:text-sky-600"}`}>
+          <Tag size={12} className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{brand.trim() || t("brandAdd")}</span>
+          <Pencil size={11} className="shrink-0 opacity-50" />
+        </button>
+      )}
+      {open && isLogo && <BrandPopover anchor={anchor} value={brand} extra={brands} onChange={(b) => onChange(makeLogo("Logo", b))} onClose={() => closeRef.current()} />}
     </div>
   );
 }
@@ -54,6 +137,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
   const listRef = useRef(null);       // the scrolling area of the form
   const scrollToId = useRef(null);    // id of the row that "Add row" just created
   // color, logo, viscosity, thickness and unit price are usually the same for the whole invoice: one field that fills every row
+  const usedBrands = [...new Set(d.items.map((i) => logoBrand(i.logo).trim()).filter(Boolean))];   // brands already typed on other rows of this note
   const common = (k) => (d.items.length && d.items.every((i) => String(i[k]) === String(d.items[0][k])) ? d.items[0][k] : "");
   const setAll = (k, v) => setD((p) => ({ ...p, items: p.items.map((i) => ({ ...i, [k]: v })) }));
   // choosing a customer fills "HF" + its code; whatever the user typed after the prefix (the date) is kept
@@ -143,7 +227,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
           <p className="mb-3 mt-1 text-xs text-slate-400">{t("allRowsHint")}</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={t("color")}><Select value={common("color")} options={common("color") === "" ? ["", ...COLORS] : COLORS} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("color", v)} /></Field>
-            <Field label={t("logo")}><LogoField value={common("logo")} mixed={common("logo") === ""} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
+            <Field label={t("logo")}><LogoField brands={usedBrands} value={common("logo")} mixed={common("logo") === ""} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
             <Field label={t("viscosity")}><Select value={common("viscosity")} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => setAll("viscosity", v)} /></Field>
             <Field label={t("thickness")}><NumInput value={common("thickness")} suffix="mic" placeholder="35" onChange={(v) => setAll("thickness", v)} /></Field>
             <Field label={adhesive ? t("priceKg") : t("price")}><NumInput value={common("price")} suffix={adhesive ? `${d.currency}/kg` : d.currency} onChange={(v) => setAll("price", v)} /></Field>
@@ -183,7 +267,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
               </div>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Field label={t("color")}><Select value={i.color} options={COLORS} render={o} onChange={(v) => upItem(i.id, "color", v)} /></Field>
-                <Field label={t("logo")}><LogoField value={i.logo} render={o} onChange={(v) => upItem(i.id, "logo", v)} /></Field>
+                <Field label={t("logo")}><LogoField brands={usedBrands} value={i.logo} render={o} onChange={(v) => upItem(i.id, "logo", v)} /></Field>
                 <Field label={t("viscosity")}><Select value={i.viscosity} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => upItem(i.id, "viscosity", v)} /></Field>
                 <Field label={t("thickness")}><NumInput value={i.thickness} suffix="mic" placeholder="35" onChange={(v) => upItem(i.id, "thickness", v)} /></Field>
                 <Field label={t("width")}><NumInput field="width" value={i.width} suffix={t("meter")} onChange={(v) => upItem(i.id, "width", v)} /></Field>

@@ -27,7 +27,8 @@ export const DELIVERY_COLUMNS = [
   ["order_no", "Order number, e.g. HF + customer code + date", 16],
   ["product", "Optional free text (empty for normal film)", 12],
   ["color", `One of: ${COLORS.join(" / ")}`, 13],
-  ["logo", `REQUIRED. One of: ${LOGOS.join(" / ")}. Empty or anything else -> the row is refused until fixed`, 10],
+  ["logo", `REQUIRED. One of: ${LOGOS.join(" / ")}. Empty or anything else -> the row is refused until fixed. When a brand name is written next to the film, write Logo here and the name in logo_brand`, 10],
+  ["logo_brand", "Optional. The brand / logo name written on the note, copied exactly as written (Cladding PRO, FIRST, Alpha Bond ...). Only for rows with Logo; leave EMPTY if the note writes no name (never guess). A name here with 'No Logo' in the logo column is refused", 18],
   ["viscosity", `One of: ${VISCOSITIES.join(" / ")} (empty if not written on the note)`, 11],
   ["thickness_mic", "REQUIRED. Thickness in microns, a plain number (50). Empty or text -> the row is refused until fixed", 14],
   ["width_m", "Width in METERS (1.24 or 0.07).  A value of 10 or more is read as MILLIMETERS (1240 -> 1.24, 70 -> 0.07)", 10],
@@ -49,9 +50,10 @@ export const CLAUDE_RULES = [
   ["4. Paper totals", "sheet_rolls and sheet_total_sqm go ONLY in the first row of each delivery, with the totals exactly as written on the paper."],
   ["5. Header data", "order_no exactly as written (HF + customer code + date YYYYMMDD, upper case). date as YYYY-MM-DD. customer as written. Put the invoice / note number in notes (e.g. 'Invoice 0054')."],
   ["6. Color", "From the written name, including Chinese: 乳白 = Milky White, 透明 = Clear, 黑白 = B & W, 蓝 = Blue. Allowed values: Clear / Milky White / B & W / Blue."],
-  ["7. Fields that are not on the paper", "thickness_mic, price, currency, logo, viscosity: write them ONLY if they are written on the paper or the user told you. Otherwise leave them EMPTY - never guess - and list them in your reply so the user can fill them (the system will mark those rows red and ask for them in Edit - it never saves a missing logo / thickness / date as a default). Do not invent a viscosity from codes like '5C' that you cannot read clearly."],
-  ["8. Your reply", "Show a short table: each row (width m, length m, rolls, sqm), the totals, and the unit price total if a price exists. Say clearly what you assumed or could not read. Do not write long explanations."],
-  ["9. If the delivery is already in the system", "Tell the user to use the 'Replace saved delivery' button on the import review screen (same order number + date), or delete the old one first. Otherwise the system marks the new file as a duplicate."],
+  ["7. Logo and brand name", "logo = 'Logo' or 'No Logo'. When a brand / logo NAME is written next to the film on the note (e.g. 'Cladding PRO 透明 5C', 'FIRST 透明 3.5C', 'Alpha Bond 透明 5C', 'ALCAMORE 透明 5C'), write logo = Logo and put the name in logo_brand EXACTLY as written (keep the spelling and capital letters; do not translate it; do not write the colour, 5C / 3.5C or the viscosity in it). The note may carry the name on only some of its lines: each line gets its own logo_brand. If a line has NO name, leave logo_brand empty and do not copy the name of another line. Codes like 3.5C / 5C / 7C are NOT a brand name. Never invent a brand."],
+  ["8. Fields that are not on the paper", "thickness_mic, price, currency, logo, logo_brand, viscosity: write them ONLY if they are written on the paper or the user told you. Otherwise leave them EMPTY - never guess - and list them in your reply so the user can fill them (the system will mark those rows red and ask for them in Edit - it never saves a missing logo / thickness / date as a default). Do not invent a viscosity from codes like '5C' that you cannot read clearly."],
+  ["9. Your reply", "Show a short table: each row (width m, length m, rolls, sqm, logo / brand), the totals, and the unit price total if a price exists. Say clearly what you assumed or could not read. Do not write long explanations."],
+  ["10. If the delivery is already in the system", "Tell the user to use the 'Replace saved delivery' button on the import review screen (same order number + date), or delete the old one first. Otherwise the system marks the new file as a duplicate."],
 ];
 
 export function buildDeliverySample(year = new Date().getFullYear()) {
@@ -64,7 +66,7 @@ export function buildDeliverySample(year = new Date().getFullYear()) {
   const d1 = iso(year, 1, 5), d2 = iso(year, 1, 12);
   // delivery 1: two items.  Paper total = 1.24 x 4000 x 2 + 1.2 x 3000 x 1 = 13520 sqm, 3 rolls
   row({ ref: 1, date: d1, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d1.replace(/-/g, "")}`, color: COLORS[0], logo: "No Logo", viscosity: "M", thickness_mic: 45, width_m: 1.24, length_m: 4000, qty: 2, sheet_rolls: 3, price: 0.35, currency: "EGP", notes: "Sample - delete", sheet_total_sqm: 13520 });
-  row({ ref: 1, date: d1, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d1.replace(/-/g, "")}`, color: COLORS[1], logo: "Logo", viscosity: "H", thickness_mic: 50, width_m: 1.2, length_m: 3000, qty: 1, price: 0.42, currency: "EGP" });
+  row({ ref: 1, date: d1, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d1.replace(/-/g, "")}`, color: COLORS[1], logo: "Logo", logo_brand: "Alpha Bond", viscosity: "H", thickness_mic: 50, width_m: 1.2, length_m: 3000, qty: 1, price: 0.42, currency: "EGP" });
   // delivery 2: one item.  1.3 x 5000 x 4 = 26000 sqm
   row({ ref: 2, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, color: COLORS[2], logo: "No Logo", viscosity: "SH", thickness_mic: 40, width_m: 1.3, length_m: 5000, qty: 4, sheet_rolls: 4, price: 0.3, currency: "EGP", sheet_total_sqm: 26000 });
 

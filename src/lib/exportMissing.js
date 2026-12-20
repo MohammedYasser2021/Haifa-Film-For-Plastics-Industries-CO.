@@ -1,0 +1,74 @@
+import { num, itemSqm, optText, logoBase, logoBrand, localISO } from "./utils";
+import { invoiceOf } from "./missing";
+
+// The Excel file that goes with the WhatsApp message: one line per DELIVERY, what is already known in grey,
+// what is MISSING in yellow (with a drop-down where the answer is a choice), so the person only fills the yellow cells and sends the file back.
+//   who = "fu"    -> Mr. Fu, Chinese headers and Chinese choices
+//   who = "price" -> Ms. Siham, English headers, the unit price + the currency
+const YELLOW = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2A8" } };
+const HEAD = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F4E79" } };
+const thin = { style: "thin", color: { argb: "FFBFBFBF" } };
+const border = { top: thin, left: thin, bottom: thin, right: thin };
+
+const need = (e, f) => e.missing.some((m) => m.field === f);
+const list = (a) => ({ type: "list", allowBlank: true, formulae: [`"${a.join(",")}"`], showErrorMessage: true });
+
+const FU_COLS = [["发货单号", 12], ["日期", 12], ["客户", 22], ["订单号", 24], ["卷数", 8], ["总平方米 (Total SQM)", 14], ["颜色", 11], ["有印刷/无印刷", 14], ["印刷品牌名", 20], ["粘度", 11], ["厚度 (微米)", 12]];
+const PRICE_COLS = [["Delivery", 12], ["Date", 12], ["Customer", 22], ["Order No.", 24], ["Rolls", 8], ["Total SQM", 12], ["Unit price", 18], ["Currency", 11]];
+const CURRENCIES = ["EGP", "USD", "CNY", "EUR", "GBP", "SAR", "AED"];
+
+// the known value of a field over all the rows of a delivery (one value, or "a / b" when the rows differ)
+const known = (d, get) => [...new Set(d.items.map(get).filter((v) => v !== "" && v != null))].join(" / ");
+
+export async function buildMissingWorkbook(entries, who) {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  const price = who === "price";
+  const ws = wb.addWorksheet(price ? "Unit prices" : "补充信息", { views: [{ state: "frozen", ySplit: 1 }], properties: { defaultRowHeight: 20 } });
+  const cols = price ? PRICE_COLS : FU_COLS;
+  ws.columns = cols.map(([header, width]) => ({ header, width }));
+  const head = ws.getRow(1);
+  head.height = 32;
+  head.eachCell((c) => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = HEAD; c.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; c.border = border; });
+
+  // ONE line per DELIVERY (the price / the details are for the whole delivery, not for each roll size)
+  for (const e of entries) {
+    const d = e.delivery, inv = e.invoice || invoiceOf(d);
+    const rolls = d.items.reduce((s, i) => s + num(i.qty), 0) || "";
+    const sqm = Math.round(d.items.reduce((s, i) => s + itemSqm(i), 0));
+    const base = [inv, d.date || "", d.buyer || "", d.orderNo || "", rolls, sqm];
+    let vals, yellow, lists = {};
+    if (price) {
+      vals = [...base, known(d, (i) => (num(i.price) > 0 ? num(i.price) : "")), ""];
+      yellow = { 7: true, 8: true };
+      lists = { 8: list(CURRENCIES) };
+    } else {
+      const m = (f) => need(e, f);
+      vals = [...base,
+        m("color") ? "" : known(d, (i) => optText(i.color, "zh")),
+        m("logo") ? "" : known(d, (i) => optText(logoBase(i.logo), "zh")),
+        m("brand") || m("logo") ? "" : known(d, (i) => logoBrand(i.logo)),
+        m("viscosity") ? "" : known(d, (i) => optText(i.viscosity, "zh")),
+        m("thickness") ? "" : known(d, (i) => num(i.thickness) || "")];
+      yellow = { 4: m("order"), 7: m("color"), 8: m("logo"), 9: m("brand") || m("logo"), 10: m("viscosity"), 11: m("thickness") };
+      lists = { 7: list(["透明", "乳白", "黑白", "蓝"]), 8: list(["有印刷", "无印刷"]), 10: list(["低粘", "中粘", "高粘", "超高粘", "特高粘"]) };
+    }
+    const row = ws.addRow(vals);
+    row.eachCell({ includeEmpty: true }, (c, col) => {
+      c.border = border; c.alignment = { vertical: "middle", horizontal: col >= 5 ? "center" : "left" };
+      if (yellow[col]) { c.fill = YELLOW; c.font = { bold: true }; if (lists[col]) c.dataValidation = lists[col]; }
+      else c.font = { color: { argb: "FF595959" } };
+    });
+  }
+  return wb;
+}
+
+export async function downloadMissingExcel(entries, who) {
+  const wb = await buildMissingWorkbook(entries, who);
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `Missing-info-${who === "price" ? "Siham" : "Fu"}-${localISO()}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}

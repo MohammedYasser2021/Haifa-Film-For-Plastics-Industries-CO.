@@ -93,7 +93,7 @@ export const today = () => localISO();
 export const isRealDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]; };
 
 export const duplicateDelivery = (d) => ({
-  ...d, id: crypto.randomUUID(), orderNo: "", date: today(), notes: "", receiver: "", measureTotal: "", sheet: null, updatedAt: undefined, createdAt: undefined,
+  ...d, id: crypto.randomUUID(), orderNo: "", date: today(), notes: "", receiver: "", measureTotal: "", sheet: null, unk: null, updatedAt: undefined, createdAt: undefined,
   items: d.items.map((i) => ({ ...i, id: crypto.randomUUID() })),
 });
 
@@ -139,6 +139,7 @@ export function composeNotes(d) {
     if (String(d.measureTotal ?? "").trim() !== "") meta.total = num(d.measureTotal);
   }
   if (String(d.product || "").trim()) meta.product = String(d.product).trim();   // product name written on the note / in the warehouse sheet (e.g. "KEMET乳白膜")
+  if (d.unk && Object.keys(d.unk).length) meta.unk = d.unk;                    // colour / logo the note did not say (saved as a placeholder): { color: { rows: [1,2], val: "Clear" } }
   if (d.sheet) meta.sheet = d.sheet;                                           // totals written on the paper when they differ from the rows (used only by the monthly sheet)
   return Object.keys(meta).length ? `${text}\n[[hf:${JSON.stringify(meta)}]]` : text;
 }

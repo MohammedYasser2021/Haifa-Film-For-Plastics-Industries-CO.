@@ -6,6 +6,7 @@ import LanguageSwitch from "./LanguageSwitch";
 import ThemeToggle from "./ThemeToggle";
 import logo from "../assets/logo.png";
 import { Gear } from "./Gear";
+import { RequestsInbox } from "./RequestsList";
 import { FactoryScene, MachineArt, RollsArt, QualityArt } from "./FactoryArt";
 import { photo } from "../lib/photos";
 import { COMPANY_SHORT, COMPANY_SUB } from "../lib/utils";
@@ -44,6 +45,7 @@ export default function GuestHome() {
         <svg viewBox="0 0 1440 60" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-10 w-full text-slate-50" fill="currentColor"><path d="M0 60V30C240 0 480 0 720 25S1200 55 1440 20V60Z" /></svg>
       </section>
       <main className="mx-auto grid max-w-6xl gap-6 px-6 pb-16 pt-6 md:grid-cols-3">
+        <div className="md:col-span-3"><RequestsInbox /></div>
         {CARDS.map(({ key, Art, t: tt, d }, i) => (
           <article key={key} style={{ animationDelay: `${i * 120}ms` }} className="rise-in group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:border-amber-300 hover:shadow-xl">
             {photo(key) ? <img src={photo(key)} alt="" loading="lazy" className="h-44 w-full object-cover" /> : <Art className="h-44 w-full object-cover" />}

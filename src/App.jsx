@@ -24,6 +24,7 @@ import UsersManager from "./components/UsersManager";
 import BackupPage from "./components/BackupPage";
 import ImportPage from "./components/ImportPage";
 import ProductionPage from "./components/ProductionPage";
+import MissingPage from "./components/MissingPage";
 import FilesPage from "./components/FilesPage";
 import ContactsPage from "./components/ContactsPage";
 import AbbreviationsPage from "./components/AbbreviationsPage";
@@ -31,7 +32,7 @@ import { countNewFiles } from "./lib/filesApi";
 import Modal from "./components/Modal";
 import PageBanner from "./components/SectionArt";
 
-const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], production: ["navProduction", "productionSub"], files: ["navFiles", "filesSub"], contacts: ["navContacts", "contactsSub"], abbreviations: ["navAbbreviations", "abbreviationsSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"] };
+const TITLES = { deliveries: ["navDeliveries", "deliveriesSub"], missing: ["navMissing", "missingSub"], production: ["navProduction", "productionSub"], files: ["navFiles", "filesSub"], contacts: ["navContacts", "contactsSub"], abbreviations: ["navAbbreviations", "abbreviationsSub"], reports: ["reports", "reportsSub"], customers: ["customers", "customersSub"], users: ["users", "usersSub"], backup: ["backup", "backupSub"] };
 const card = "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 export default function App() {
@@ -109,7 +110,7 @@ export default function App() {
   const doPdf = download(exportPdf);
 
   // a page the role may not open falls back to deliveries
-  const allowed = ["users", "backup"].includes(page) ? role === "owner" : ["production", "files", "contacts", "abbreviations"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
+  const allowed = ["users", "backup"].includes(page) ? role === "owner" : ["missing", "production", "files", "contacts", "abbreviations"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
   const current = allowed ? page : "deliveries";
   const [title, sub] = TITLES[current];
 
@@ -129,7 +130,7 @@ export default function App() {
 
       {msg && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{msg}</div>}
 
-      {loading && ["deliveries", "reports", "customers"].includes(current) && <PageLoader />}
+      {loading && ["deliveries", "missing", "reports", "customers"].includes(current) && <PageLoader />}
       {!loading && current === "deliveries" && (
         <>
           {canDelete && (
@@ -168,6 +169,7 @@ export default function App() {
             style={{ marginBottom: "env(safe-area-inset-bottom)" }}><Plus size={26} /></button>
         </>
       )}
+      {!loading && current === "missing" && <MissingPage list={list} label={label} role={role} onChanged={reload} />}
       {!loading && current === "reports" && <Reports list={list} label={label} customers={customers} />}
       {!loading && current === "customers" && <div className={card}><CustomersManager customers={customers} list={list} canDelete={canDelete} onChanged={reload} /></div>}
       {current === "production" && <ProductionPage role={role} customers={customers} onCustomersChanged={reload} />}

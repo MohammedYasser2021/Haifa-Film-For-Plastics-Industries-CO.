@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { CheckCircle2, Pencil } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { Spinner } from "./Spinner";
 import Modal from "./Modal";
 import DeliveryForm from "./DeliveryForm";
+import MissingSender from "./MissingSender";
 import { saveDelivery } from "../lib/api";
 
 // Review table of the import: shows what was found, lets the person fix a delivery with the normal form, and saves the chosen ones.
@@ -52,6 +53,8 @@ export default function ImportReview({ built, customers, onSaved }) {
     else error(t("saveError"));
   };
 
+  const missEntries = useMemo(() => rows.filter((r) => r.missing?.length && state[r.id] !== "saved" && r.status !== "dup")
+    .map((r) => ({ key: r.id, delivery: r.delivery, missing: r.missing, saved: false })), [rows, state]);
   const count = (f) => rows.filter(f).length;
   const th = "border-b border-slate-200 bg-slate-50 px-3 py-2 text-start text-xs font-semibold text-slate-500";
   const td = "border-b border-slate-100 px-3 py-2 align-top text-sm";
@@ -66,6 +69,8 @@ export default function ImportReview({ built, customers, onSaved }) {
         <button disabled={saving || !chosen.size} onClick={saveChosen} className="ms-auto flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50">
           {saving && <Spinner size={14} />}{t("importSaveSel")} ({chosen.size})</button>
       </div>
+
+      {missEntries.length > 0 && <div className="border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4"><MissingSender entries={missEntries} title={`${t("missImportTitle")} (${missEntries.length})`} hint={t("missImportHint")} /></div>}
 
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
@@ -88,6 +93,7 @@ export default function ImportReview({ built, customers, onSaved }) {
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[st]}`}>{st === "saved" && <CheckCircle2 size={12} />}{t(`status_${st}`)}</span>
                     {state[r.id] === "failed" && <span className="ms-2 text-xs text-red-600">{t("saveError")}</span>}
                     {state[r.id] === "saving" && <Spinner size={12} />}
+                    {st !== "saved" && r.missing?.length > 0 && <p className="mt-1 text-xs font-medium text-amber-700">{t("navMissing")}: {r.missing.map((m) => t(`miss_${m.field}`)).join(", ")}</p>}
                     {st !== "saved" && r.issues.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-slate-500">{r.issues.map((i, k) => <li key={k}>• {fill(t(`iss_${i.code}`), i.args)}</li>)}</ul>}
                   </td>
                   <td className={td}><div className="flex flex-col gap-1">{st !== "saved" && r.replace && <button disabled={state[r.id] === "saving"} onClick={() => replaceRow(r)} className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50">{t("importReplace")}</button>}{st !== "saved" && <button onClick={() => setEditing(r)} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"><Pencil size={12} />{t("edit")}</button>}</div></td>

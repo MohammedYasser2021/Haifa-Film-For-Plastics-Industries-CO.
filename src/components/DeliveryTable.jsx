@@ -1,7 +1,22 @@
 import React from "react";
-import { Eye, Pencil, Trash2, Copy, FileSpreadsheet, FileText, Inbox, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, Eye, Pencil, Trash2, Copy, FileSpreadsheet, FileText, Inbox, ChevronUp, ChevronDown } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { totals, plain, money, isOther, otherLabel } from "../lib/utils";
+import { missingOfDelivery, missingPrice } from "../lib/missing";
+
+// amber sign next to a delivery that still lacks information (hover / long-press shows what)
+// one badge per person who has to answer: Mr. Fu (details of the note) and Ms. Siham (unit price)
+function MissBadge({ d, t }) {
+  const fu = missingOfDelivery(d), price = missingPrice(d);
+  if (!fu.length && !price.length) return null;
+  const cls = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm";
+  return (
+    <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      {fu.length > 0 && <span title={fu.map((x) => t(`miss_${x.field}`)).join(", ")} className={`${cls} bg-red-600`}><AlertTriangle size={12} />{t("missBadgeFu")} · {fu.length}</span>}
+      {price.length > 0 && <span title={t("miss_price")} className={`${cls} bg-blue-600`}><AlertTriangle size={12} />{t("missBadgePrice")} · {t("miss_price")}</span>}
+    </span>
+  );
+}
 
 const measureText = (d, T) => `${plain(T.other)} ${otherLabel(d)}`.trim();
 
@@ -61,7 +76,7 @@ export default function DeliveryTable(props) {
               return (
                 <tr key={d.id} className={`transition hover:bg-slate-50/70 ${selectable && selected.has(d.id) ? "bg-sky-50/60" : ""}`}>
                   {selectable && <td className="w-10 px-3 py-4"><Box d={d} /></td>}
-                  <td className="px-5 py-4 font-medium text-slate-900">{label(d)}</td>
+                  <td className="px-5 py-4 font-medium text-slate-900">{label(d)}<MissBadge d={d} t={t} /></td>
                   <td className="px-5 py-4">{d.orderNo ? <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{d.orderNo}</span> : <span className="text-slate-300">—</span>}</td>
                   <td className="px-5 py-4 text-slate-600">{d.date}</td>
                   <td className="px-5 py-4 text-slate-700">{plain(T.qty)}</td>
@@ -86,6 +101,7 @@ export default function DeliveryTable(props) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-base font-semibold text-slate-900">{label(d)}</p>
                   <p className="mt-0.5 font-mono text-xs text-slate-500">{d.orderNo || "—"}</p>
+                  <MissBadge d={d} t={t} />
                 </div>
                 <div className="shrink-0 text-end">
                   <p className="text-base font-bold text-slate-900">{money(T.total)} <span className="text-xs font-medium text-slate-500">{d.currency}</span></p>

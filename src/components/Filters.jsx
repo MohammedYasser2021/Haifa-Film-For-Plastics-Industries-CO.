@@ -3,15 +3,28 @@ import { Search, X, SlidersHorizontal } from "lucide-react";
 import PeriodBar from "./PeriodBar";
 import SearchSelect from "./SearchSelect";
 import { useI18n } from "../lib/i18n";
-import { COLORS, CURRENCIES, LOGOS, VISCOSITIES, num, logoBase } from "../lib/utils";
+import { COLORS, CURRENCIES, LOGOS, VISCOSITIES, num, logoBase, localISO } from "../lib/utils";
+import { missingOfDelivery, missingPrice } from "../lib/missing";
 
-export const emptyFilters = { q: "", customer: "", year: "", month: "", from: "", to: "", currency: "", color: "", thick: "", width: "", length: "", visc: "", logo: "" };
+export const emptyFilters = { q: "", customer: "", year: "", month: "", from: "", to: "", currency: "", color: "", thick: "", width: "", length: "", visc: "", logo: "", miss: "", added: "" };   // miss: "" | any | fu | price      added: "" | today | 7 | 30 | m:YYYY-MM  (the day the delivery was SAVED in the system)
+
+// has the delivery been saved in the system in the chosen period?
+const addedMatch = (d, added) => {
+  if (!added) return true;
+  const a = d.createdAt ? localISO(new Date(d.createdAt)) : "";
+  if (!a) return false;
+  if (added === "today") return a === localISO();
+  if (added === "7" || added === "30") return a >= localISO(new Date(Date.now() - (Number(added) - 1) * 86400000));
+  return added.startsWith("m:") ? a.slice(0, 7) === added.slice(2) : true;
+};
+const missMatch = (d, miss) => !miss || (miss === "fu" ? missingOfDelivery(d).length > 0 : miss === "price" ? missingPrice(d).length > 0 : missingOfDelivery(d).length + missingPrice(d).length > 0);
 
 export function applyFilters(list, f, customers = []) {
   const q = f.q.trim().toLowerCase();
   const byId = new Map(customers.map((c) => [c.id, c]));
   const names = (d) => { const c = byId.get(d.customerId); return c ? `${c.nameEn} ${c.nameZh} ${c.code}`.toLowerCase() : ""; };
   return list.filter((d) =>
+    addedMatch(d, f.added) && missMatch(d, f.miss) &&
     (!q || d.buyer.toLowerCase().includes(q) || d.orderNo.toLowerCase().includes(q) || names(d).includes(q)) &&
     (!f.customer || (f.customer.startsWith("b:") ? !d.customerId && d.buyer.trim().toLowerCase() === f.customer.slice(2) : d.customerId === f.customer)) &&
     (!f.year || d.date.slice(0, 4) === f.year) && (!f.month || +d.date.slice(5, 7) === +f.month) &&
@@ -54,8 +67,18 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
     ...loose.map(([k, name]) => ({ value: `b:${k}`, label: name })),
   ];
 
+  // months in which deliveries were saved, newest first; counts of what is missing (inside the chosen "added" period)
+  const addedMonths = [...new Set(list.map((d) => (d.createdAt ? localISO(new Date(d.createdAt)).slice(0, 7) : "")).filter(Boolean))].sort().reverse();
+  const inPeriod = list.filter((d) => addedMatch(d, value.added));
+  const missing = { any: inPeriod.filter((d) => missMatch(d, "any")).length, fu: inPeriod.filter((d) => missMatch(d, "fu")).length, price: inPeriod.filter((d) => missMatch(d, "price")).length };
+  const TONES = { slate: "border-slate-800 bg-slate-800 text-white", red: "border-red-600 bg-red-600 text-white", blue: "border-blue-600 bg-blue-600 text-white", emerald: "border-emerald-600 bg-emerald-600 text-white" };
+  const pill = (on, tone) => `rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${on ? TONES[tone] : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`;
+
   // one removable chip per active filter, so the person always sees what the list is filtered by
   const chips = [];
+  const addedLabel = (a) => a.startsWith("m:") ? `${m(+a.slice(7))} ${a.slice(2, 6)}` : t(a === "today" ? "fltToday" : `flt${a}`);
+  if (value.miss) chips.push({ id: "miss", label: `${t("fltMissing")}: ${t({ any: "fltAny", fu: "fltFu", price: "fltPrice" }[value.miss])}`, clear: { miss: "" } });
+  if (value.added) chips.push({ id: "added", label: `${t("fltAdded")}: ${addedLabel(value.added)}`, clear: { added: "" } });
   if (value.year || value.month) chips.push({ id: "period", label: periodLabel({ ...value, from: "", to: "" }, t, m), clear: { year: "", month: "" } });
   if (value.from || value.to) chips.push({ id: "range", label: `${t("from")} ${value.from || "…"} · ${t("to")} ${value.to || "…"}`, clear: { from: "", to: "" } });
   if (value.customer) chips.push({ id: "customer", label: customerOptions.find((x) => x.value === value.customer)?.label || t("customer"), clear: { customer: "" } });
@@ -86,6 +109,26 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
         </div>
 
         <PeriodBar list={list} value={value} onChange={onChange} />
+
+        {/* missing information: who has to answer + when the delivery was saved */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-24 shrink-0 text-xs font-semibold text-slate-500">{t("fltMissing")}</span>
+            {[["any", "fltAny", missing.any], ["fu", "fltFu", missing.fu], ["price", "fltPrice", missing.price]].map(([k, key, n]) => (
+              <button key={k} type="button" aria-pressed={value.miss === k} onClick={() => onChange({ ...value, miss: value.miss === k ? "" : k })} className={pill(value.miss === k, k === "price" ? "blue" : k === "fu" ? "red" : "slate")}>{t(key)} <span className="opacity-60">· {n}</span></button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-24 shrink-0 text-xs font-semibold text-slate-500">{t("fltAdded")}</span>
+            {[["today", "fltToday"], ["7", "flt7"], ["30", "flt30"]].map(([k, key]) => (
+              <button key={k} type="button" aria-pressed={value.added === k} onClick={() => onChange({ ...value, added: value.added === k ? "" : k })} className={pill(value.added === k, "emerald")}>{t(key)}</button>
+            ))}
+            <select value={value.added.startsWith("m:") ? value.added : ""} onChange={(e) => onChange({ ...value, added: e.target.value })} className={`rounded-full border px-3 py-1.5 text-xs font-medium outline-none ${value.added.startsWith("m:") ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white text-slate-600"}`}>
+              <option value="">{t("fltMonth")}</option>
+              {addedMonths.map((k) => <option key={k} value={`m:${k}`}>{m(+k.slice(5))} {k.slice(0, 4)}</option>)}
+            </select>
+          </div>
+        </div>
 
         {chips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
