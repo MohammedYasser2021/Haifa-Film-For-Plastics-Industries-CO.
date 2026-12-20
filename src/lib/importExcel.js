@@ -1,4 +1,4 @@
-import { itemSqm, num, COLORS, VISCOSITIES, CURRENCIES, normColor, isRealDate, today } from "./utils";
+import { itemSqm, num, COLORS, VISCOSITIES, CURRENCIES, normColor, isRealDate, today, isAdhesive, totals } from "./utils";
 import { summarize } from "./missing";
 
 // Reads the ORGANIZED sheet (sheet "Deliveries": one row = one item, rows with the same `ref` = one delivery) and builds the same
@@ -26,6 +26,11 @@ const toLogo = (v) => {
   if (m) return `Logo:${m[1].trim()}`;
   return "";
 };
+// delivery type column: empty / "regular" = normal film (priced per m2);  "adhesive" (or the Chinese names 高温膜 / 高分子膜) = Adhesive Film (priced per NET kg)
+const isAdhType = (v) => /^(adhesive|adh|高温膜|高分子膜)/i.test(String(v ?? "").trim());
+// the "size" used to recognise the same delivery twice: m2 for regular film, net kg for Adhesive Film (its m2 is always 0, so m2 can not tell two of them apart)
+const sizeOf = (d) => (isAdhesive(d) ? totals(d).nw : d.items.reduce((s, i) => s + itemSqm(i), 0));
+
 // Excel date serial (e.g. 46373) -> YYYY-MM-DD
 const serialToISO = (n) => new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10);
 const cell = (v) => (v instanceof Date ? v : v && typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : "")) : v);
@@ -52,6 +57,7 @@ export async function readOrganizedFile(file) {
     rows.push({ line: n, ref: String(ref), date: g("date") instanceof Date ? g("date").toISOString().slice(0, 10) : (typeof g("date") === "number" && g("date") > 20000 && g("date") < 80000) ? serialToISO(g("date")) : String(g("date") ?? "").trim(),
       customer: String(g("customer") ?? "").trim(), order: String(g("order_no") ?? "").trim().toUpperCase(), color: String(g("color") ?? "").trim(),
       logo: String(g("logo") ?? "").trim(), logoBrand: String(brandCol ?? "").replace(/\s+/g, " ").trim(), viscosity: String(g("viscosity") ?? "").trim(), thickness: toThickness(g("thickness_mic")), width: toWidthM(g("width_m")), length: toNum(g("length_m")),
+      type: String(g("type") ?? "").trim(), gw: toNum(g("gw_kg")), nw: toNum(g("nw_kg")), sheetGw: toNum(g("sheet_gw_kg")), sheetNw: toNum(g("sheet_nw_kg")),
       qty: toNum(g("qty")), product: String(g("product") ?? "").trim(), sheetRolls: toNum(g("sheet_rolls")), price: g("price"), currency: String(g("currency") ?? "").trim().toUpperCase(), notes: String(g("notes") ?? "").trim(), total: g("sheet_total_sqm") });
   });
   return rows;
@@ -64,8 +70,12 @@ export function buildExcelRows(records, { customers, existing, source }) {
   const taken = new Set();
   const rows = [...groups.entries()].map(([ref, recs]) => {
     const issues = [];
-    const add = (code, level = "warn", ...args) => issues.push({ code, level, args });
+    const PER_ROW = ["noColor", "noLogo", "noThickness", "badThickness", "badViscosity", "oddWidth", "oddLength", "fracRolls", "adhGwLessNw"];
+    // Adhesive Film has one row per roll (dozens of rows): the same per-row remark is shown once, not once per roll
+    const add = (code, level = "warn", ...args) => { if (h_adhesive() && PER_ROW.includes(code) && issues.some((i) => i.code === code)) return; issues.push({ code, level, args }); };
     const h = recs[0];
+    const adhesive = isAdhType(h.type);
+    const h_adhesive = () => adhesive;   // Adhesive Film: the weights are read too; colour / logo / brand / viscosity / thickness that the note does not say are asked from the factory exactly like for regular film
 
     let cust = customers.find((c) => norm(c.nameEn) === norm(h.customer) || (c.nameZh && norm(c.nameZh) === norm(h.customer)));
     if (!cust && h.order.startsWith("HF")) cust = [...customers].filter((c) => c.code && h.order.startsWith(`HF${c.code}`)).sort((a, b) => b.code.length - a.code.length)[0];
@@ -77,7 +87,7 @@ export function buildExcelRows(records, { customers, existing, source }) {
 
     // rows of ONE delivery must agree on date / customer / order: the header is read from the first row only
     const diff = (k) => recs.some((r) => r[k] && r[k] !== h[k]);
-    if (diff("date") || diff("customer") || diff("order")) add("mixedHeader", "error", ref);
+    if (diff("date") || diff("customer") || diff("order") || recs.some((r) => r.type && isAdhType(r.type) !== adhesive)) add("mixedHeader", "error", ref);
     if (cust && h.customer && norm(cust.nameEn) !== norm(h.customer) && !(cust.nameZh && norm(cust.nameZh) === norm(h.customer))) add("customerGuessed", "warn", h.customer, cust.nameEn);
 
     let bareLogo = 0;   // rows with "Logo" but no brand name
@@ -104,37 +114,46 @@ export function buildExcelRows(records, { customers, existing, source }) {
       else if (logo === "Logo") { bareLogo++; miss.add("brand"); }
       if (r.thickness == null) add("noThickness", "warn", r.line); else if (Number.isNaN(r.thickness)) add("badThickness", "warn", r.line);
       if (!(r.thickness > 0)) miss.add("thickness");
+      if (adhesive && typeof r.nw === "number" && typeof r.gw === "number" && r.gw < r.nw) add("adhGwLessNw", "warn", r.line);
       return { id: crypto.randomUUID(), color: color || COLORS[0], logo: logo || "No Logo", viscosity: visc,
         thickness: typeof r.thickness === "number" && r.thickness > 0 ? String(r.thickness) : "", width: String(r.width ?? ""), length: String(r.length ?? ""), qty: String(r.qty ?? ""),
-        price: r.price != null && r.price !== "" ? String(r.price) : "" };
+        price: r.price != null && r.price !== "" ? String(r.price) : "",
+        ...(adhesive && { adh: true, gw: r.gw != null && r.gw !== "" ? String(r.gw) : "", nw: r.nw != null && r.nw !== "" ? String(r.nw) : "" }) };   // Adhesive Film: gross / net weight of the roll
     });
     if (bareLogo) add("logoNoBrand", "warn", bareLogo);   // soft reminder only: some notes really do not write the brand
+    if (adhesive && items.some((i) => !num(i.nw))) add("adhNoNet", "error", items.filter((i) => !num(i.nw)).length);   // the net weight is what is priced
     if (items.some((i) => !num(i.width) || !num(i.length) || !num(i.qty))) add("lineIncomplete", "error", items.filter((i) => !num(i.width) || !num(i.length) || !num(i.qty)).length);
 
     const sqm = items.reduce((s, i) => s + itemSqm(i), 0), rolls = items.reduce((s, i) => s + num(i.qty), 0);
+    const gwSum = adhesive ? items.reduce((s, i) => s + num(i.gw), 0) : 0, nwSum = adhesive ? items.reduce((s, i) => s + num(i.nw), 0) : 0;
+    const size = adhesive ? nwSum : sqm;
     const given = num(h.total);
     if (typeof h.sheetRolls === "number" && h.sheetRolls !== rolls) add("rollsMismatch", "warn", h.sheetRolls, rolls);
     const hasPrice = items.some((i) => num(i.price) > 0);
     if (!hasPrice) add("noPrice", "warn");
     else if (!h.currency) add("noCurrency", "warn");
     if (h.currency && !CURRENCIES.includes(h.currency)) add("badCurrency", "error", h.currency);
-    if (h.total != null && h.total !== "" && Math.abs(given - sqm) > 0.05) add("totalMismatch", "warn", r1(given), r1(sqm));
+    if (adhesive) {   // the totals written on the paper are in kg: compare the net / gross weights
+      if (typeof h.sheetNw === "number" && Math.abs(h.sheetNw - nwSum) > 0.05) add("adhNwMismatch", "warn", r1(h.sheetNw), r1(nwSum));
+      if (typeof h.sheetGw === "number" && Math.abs(h.sheetGw - gwSum) > 0.05) add("adhGwMismatch", "warn", r1(h.sheetGw), r1(gwSum));
+    } else if (h.total != null && h.total !== "" && Math.abs(given - sqm) > 0.05) add("totalMismatch", "warn", r1(given), r1(sqm));
 
-    const same = existing.filter((e) => e.orderNo === h.order && e.date === h.date);
-    if (same.some((e) => Math.abs(e.items.reduce((s, i) => s + itemSqm(i), 0) - sqm) < 1)) add("duplicate", "dup");
+    // Adhesive Film and regular film never replace each other; two Adhesive notes of the same order + day (e.g. 2C and 2.5C) are told apart by the thickness
+    const same = existing.filter((e) => e.orderNo === h.order && e.date === h.date && isAdhesive(e) === adhesive && (!adhesive || String(e.items[0]?.thickness ?? "") === String(items[0]?.thickness ?? "")));
+    if (same.some((e) => isAdhesive(e) === adhesive && Math.abs(sizeOf(e) - size) < 1)) add("duplicate", "dup");
     else if (same.length) add("sameOrderDate");
     // a saved delivery with the same order number + date can be REPLACED by this one (fixing a wrong first import)
     const old = same.length === 1 ? same[0] : null;
     const replace = old ? { id: old.id, updatedAt: old.updatedAt, createdAt: old.createdAt, receiver: old.receiver, notes: old.notes } : null;
-    const key = `${h.order}|${h.date}|${r1(sqm)}`;
+    const key = `${h.order}|${h.date}|${adhesive ? "kg" : "m2"}${r1(size)}`;
     if (h.order && taken.has(key)) add("duplicate", "dup"); else if (h.order) taken.add(key);
 
     // the monthly sheet must show what is written on the paper (sheet_total_sqm / sheet_rolls) even when the rows add up to a slightly different number;
     // it is only used while the rows are unchanged (calcSqm / calcRolls are the row sums at import time)
     const paperRolls = typeof h.sheetRolls === "number" ? h.sheetRolls : null;
     const sheet = {};
-    if (h.total != null && h.total !== "" && r1(given) !== r1(sqm)) sheet.sqm = r1(given);
-    if (paperRolls != null && paperRolls !== rolls) sheet.rolls = paperRolls;
+    if (!adhesive && h.total != null && h.total !== "" && r1(given) !== r1(sqm)) sheet.sqm = r1(given);
+    if (!adhesive && paperRolls != null && paperRolls !== rolls) sheet.rolls = paperRolls;
     if (Object.keys(sheet).length) { sheet.calcSqm = r1(sqm); sheet.calcRolls = rolls; }
     // colour / logo that the note did not say are saved with a placeholder (Clear / No Logo) and remembered here, so the delivery still shows as "missing" until it is answered
     const unk = {};
@@ -142,11 +161,12 @@ export function buildExcelRows(records, { customers, existing, source }) {
       const rowsF = flags.map((s, i) => (s.has(f) ? i + 1 : 0)).filter(Boolean);
       if (rowsF.length) unk[f] = { rows: rowsF, val: items[rowsF[0] - 1][f] };
     }
-    const delivery = { id: crypto.randomUUID(), unk: Object.keys(unk).length ? unk : null, buyer, customerId: cust?.id || "", orderNo: h.order, date: h.date,
-      currency: h.currency || "EGP", items, notes: h.notes || "", receiver: "", measure: "m", unitName: "", measureTotal: "",
+    const delivery = { kind: adhesive ? "adhesive" : "regular", id: crypto.randomUUID(), unk: Object.keys(unk).length ? unk : null, buyer, customerId: cust?.id || "", orderNo: h.order, date: h.date,
+      currency: h.currency || "EGP", items, notes: h.notes || "", receiver: "", measure: adhesive ? "other" : "m", unitName: adhesive ? "kg" : "", measureTotal: "",
       product: h.product, sheet: Object.keys(sheet).length ? sheet : null };
     const status = issues.some((i) => i.level === "dup") ? "dup" : issues.some((i) => i.level === "error") ? "error" : issues.length ? "review" : "ok";
-    return { id: delivery.id, delivery, issues, status, rolls, sqm: r1(sqm), paperSqm: h.total != null && h.total !== "" ? r1(given) : null, pages: [ref], date: h.date, replace, missing: summarize(!h.order, flags) };
+    return { id: delivery.id, delivery, issues, status, rolls, sqm: adhesive ? 0 : r1(sqm), paperSqm: !adhesive && h.total != null && h.total !== "" ? r1(given) : null,
+      kg: adhesive ? r1(nwSum) : null, paperKg: adhesive && typeof h.sheetNw === "number" ? r1(h.sheetNw) : null, pages: [ref], date: h.date, replace, missing: summarize(!h.order, flags) };
   });
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.pages[0].localeCompare(b.pages[0]));
   return { rows, skipped: [], failed: [], weights: [] };

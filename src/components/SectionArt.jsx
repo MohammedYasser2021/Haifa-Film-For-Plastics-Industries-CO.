@@ -135,6 +135,34 @@ export function DeliveryArt({ className }) {
   );
 }
 
+export function MissingArt({ className }) {
+  // a checklist: some lines are complete (green tick), some still lack information (gold "?" that blinks); a magnifier sweeps over the list
+  // and a scan line moves down it.  Deliberately NOT the delivery truck.
+  const rows = [[44, true], [70, false], [96, true], [122, false]];
+  return (
+    <Svg className={className} label="Missing information">
+      <rect x="84" y="12" width="152" height="152" rx="10" fill="#fff" />
+      <rect x="84" y="12" width="152" height="20" rx="10" fill={BLUE} /><rect x="84" y="24" width="152" height="8" fill={BLUE} />
+      <rect x="98" y="18" width="52" height="7" rx="3.5" fill="#fff" opacity=".85" />
+      <circle className="glow" cx="222" cy="22" r="4" fill={GOLD} />
+      {rows.map(([y, ok], i) => (
+        <g key={y}>
+          {ok ? <><circle cx="106" cy={y + 8} r="9" fill={GREEN} /><path d={`M101 ${y + 8} L105 ${y + 12} L112 ${y + 4}`} stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>
+            : <><circle className="blink" style={{ animationDelay: `${i * .35}s` }} cx="106" cy={y + 8} r="9" fill={GOLD} /><text x="106" y={y + 13} textAnchor="middle" fontSize="13" fontWeight="800" fill={NAVY}>?</text></>}
+          <rect x="124" y={y + 1} width={i % 2 ? 76 : 96} height="6" rx="3" fill="#cbd5e1" />
+          {ok ? <rect x="124" y={y + 11} width="58" height="5" rx="2.5" fill="#e2e8f0" /> : <rect x="124" y={y + 11} width="70" height="5" rx="2.5" fill="none" stroke={GOLD} strokeWidth="1.5" strokeDasharray="4 3" className="web-flow" />}
+        </g>
+      ))}
+      <rect className="scan" x="90" y="40" width="140" height="3" rx="1.5" fill={GREEN} opacity=".55" style={{ animationDuration: "4s" }} />
+      <g className="search-sweep">
+        <circle cx="0" cy="0" r="19" fill={SKY} fillOpacity=".22" stroke="#fff" strokeWidth="4" />
+        <path d="M-9 -9 A13 13 0 0 1 4 -12" stroke="#fff" strokeOpacity=".8" strokeWidth="2.5" strokeLinecap="round" fill="none" />
+        <line x1="14" y1="14" x2="30" y2="30" stroke={GOLD} strokeWidth="7" strokeLinecap="round" />
+      </g>
+    </Svg>
+  );
+}
+
 export function ReportsArt({ className }) {
   const bars = [34, 58, 44, 78, 62, 96];
   return (
@@ -308,8 +336,8 @@ export function AbbreviationsArt({ className }) {
   );
 }
 
-export const ART = { abbreviations: AbbreviationsArt, blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, contacts: ContactsArt, files: FilesArt, import: ImportArt, users: UsersArt, backup: BackupArt };
-const ACCENT = { abbreviations: "#f472b6", blow: "#38bdf8", print: "#f2b01e", coat: "#34d399", deliveries: "#1e88d0", reports: "#a78bfa", sales: "#f2b01e", customers: "#38bdf8", contacts: "#f472b6", files: "#34d399", import: "#34d399", users: "#f2b01e", backup: "#38bdf8" };
+export const ART = { abbreviations: AbbreviationsArt, blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, missing: MissingArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, contacts: ContactsArt, files: FilesArt, import: ImportArt, users: UsersArt, backup: BackupArt };
+const ACCENT = { abbreviations: "#f472b6", blow: "#38bdf8", print: "#f2b01e", coat: "#34d399", deliveries: "#1e88d0", missing: "#f59e0b", reports: "#a78bfa", sales: "#f2b01e", customers: "#38bdf8", contacts: "#f472b6", files: "#34d399", import: "#34d399", users: "#f2b01e", backup: "#38bdf8" };
 
 // Header of every page: title + subtitle (+ action buttons) on one side, the animated machine / scene of the section on the other.
 export default function PageBanner({ art, title, sub, children, hideTitleOnMobile = true, actionsClass = "flex" }) {

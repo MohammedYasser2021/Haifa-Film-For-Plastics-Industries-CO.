@@ -57,7 +57,6 @@ export function summarize(orderMissing, flagsPerItem) {
 // a delivery that is already saved
 export function missingOfDelivery(d) {
   const noOrder = !String(d.orderNo || "").trim();
-  if (d.kind === "adhesive") return summarize(noOrder, d.items.map(() => new Set()));   // adhesive film has no colour / viscosity ... on the paper
   const flags = d.items.map((i, idx) => {
     const s = new Set();
     const n = idx + 1, u = d.unk || {};

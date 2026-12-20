@@ -14,7 +14,7 @@ const fill = (s, args) => args.reduce((x, a, i) => x.replaceAll(`{${i}}`, String
 
 export default function ImportReview({ built, customers, onSaved }) {
   const { t } = useI18n();
-  const { success, error } = useFeedback();
+  const { success, error, confirm } = useFeedback();
   const [rows, setRows] = useState(built.rows);
   const [chosen, setChosen] = useState(() => new Set(built.rows.filter((r) => r.status === "ok" || r.status === "review").map((r) => r.id)));
   const [state, setState] = useState({});              // row id -> saving | saved | failed
@@ -44,7 +44,7 @@ export default function ImportReview({ built, customers, onSaved }) {
     bad ? error(`${t("importSavedN")}: ${ok} · ${t("importFailedN")}: ${bad}`) : success(`${t("importSavedN")}: ${ok}`);
   };
   const replaceRow = async (r) => {
-    if (!window.confirm(t("importReplaceAsk"))) return;
+    if (!(await confirm({ title: t("importReplace"), message: t("importReplaceAsk"), confirmText: t("importReplace"), hint: false }))) return;
     if (await saveRow(r, r.delivery, r.replace)) { await onSaved(); success(t("importReplaced")); } else error(t("saveError"));
   };
   const saveEdited = async (d) => {
@@ -85,10 +85,10 @@ export default function ImportReview({ built, customers, onSaved }) {
                 <tr key={r.id} className={st === "saved" ? "opacity-60" : ""}>
                   <td className={td}><input type="checkbox" disabled={!selectable(r)} checked={chosen.has(r.id)} onChange={() => toggle(r.id)} /></td>
                   <td className={`${td} whitespace-nowrap`}>{r.delivery.date}</td>
-                  <td className={td}>{r.delivery.buyer || "—"}</td>
+                  <td className={td}>{r.delivery.buyer || "—"}{r.kg != null && <span className="ms-2 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">{t("adhShort")}</span>}</td>
                   <td className={`${td} font-mono text-xs`}>{r.delivery.orderNo || "—"}</td>
                   <td className={td}>{r.rolls}</td>
-                  <td className={`${td} whitespace-nowrap`}>{r.sqm}{r.paperSqm != null && Math.abs(r.paperSqm - r.sqm) > 0.3 && <span className="text-xs text-red-600"> ({t("paperTotal")} {r.paperSqm})</span>}</td>
+                  <td className={`${td} whitespace-nowrap`}>{r.kg != null ? <>{r.kg} kg{r.paperKg != null && Math.abs(r.paperKg - r.kg) > 0.3 && <span className="text-xs text-red-600"> ({t("paperTotal")} {r.paperKg})</span>}</> : r.sqm}{r.paperSqm != null && Math.abs(r.paperSqm - r.sqm) > 0.3 && <span className="text-xs text-red-600"> ({t("paperTotal")} {r.paperSqm})</span>}</td>
                   <td className={td}>
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[st]}`}>{st === "saved" && <CheckCircle2 size={12} />}{t(`status_${st}`)}</span>
                     {state[r.id] === "failed" && <span className="ms-2 text-xs text-red-600">{t("saveError")}</span>}
