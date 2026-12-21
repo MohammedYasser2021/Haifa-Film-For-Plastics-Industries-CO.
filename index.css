@@ -352,7 +352,14 @@ html.dark .text-violet-700{color:#c4b5fd}
 html.dark .ring-violet-300{--tw-ring-color:rgba(167,139,250,.5)}
 html.dark .border-violet-300{border-color:rgba(167,139,250,.5)}
 
-/* DragScroll: grab the sheet / table with the mouse and pull it sideways */
-.drag-scroll { cursor: grab; }
-.drag-scroll.is-dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+/* DragScroll: grab the sheet / table with the mouse and pull it sideways. Open hand over it, closed hand while pulling */
+.drag-scroll, .drag-scroll * { cursor: grab; }
+.drag-scroll button, .drag-scroll a, .drag-scroll input, .drag-scroll select, .drag-scroll label, .drag-scroll summary, .drag-scroll [role=button] { cursor: pointer; }
+.drag-scroll.is-dragging { user-select: none; -webkit-user-select: none; }
 .drag-scroll.is-dragging * { pointer-events: none; }
+html.dragging-hand, html.dragging-hand * { cursor: grabbing !important; user-select: none !important; }
+
+/* the sidebar menu scrolls (thin bar) when the screen is too short for every icon */
+.side-scroll { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.45) transparent; }
+.side-scroll::-webkit-scrollbar { width: 4px; }
+.side-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,.45); border-radius: 4px; }
