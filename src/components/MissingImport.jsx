@@ -7,9 +7,11 @@ import { readMissingFile, translateRows, planChanges, applyChanges } from "../li
 
 const TEXT = {
   en: { up: "Upload filled file", none: "Nothing new to apply in this file.", apply: "Apply", cancel: "Cancel", done: "Deliveries updated", fail: "Could not be saved (changed meanwhile or no permission)", wrong: "This is not a Missing info file",
-    conflict: "Different from what is saved", partial: "Some rows already have a price", currency: "No currency in the file: stays", files: "The files disagree: pick one", notFound: "ID not found", unreadable: "Could not read the value", brandZh: "Could not translate: type it in English, or tick to keep it", translated: "Machine translation: check and tick" },
+    conflict: "Different from what is saved", partial: "Some rows already have a price", currency: "No currency in the file: stays", files: "The files disagree: pick one", notFound: "ID not found", unreadable: "Could not read the value", brandZh: "Could not translate: type it in English, or tick to keep it", translated: "Machine translation: check and tick",
+    all: "Select all", manual: "need a manual choice (not included in Select all)" },
   zh: { up: "上传已填文件", none: "此文件没有需要更新的内容。", apply: "应用", cancel: "取消", done: "发货单已更新", fail: "无法保存（期间已被修改或没有权限）", wrong: "这不是缺少信息文件",
-    conflict: "与已保存的不同", partial: "部分行已有单价", currency: "文件中无币种，保持", files: "文件内容不一致，请选择一个", notFound: "找不到 ID", unreadable: "无法读取该值", brandZh: "无法翻译：请输入英文，或勾选保留", translated: "机器翻译：请核对后勾选" },
+    conflict: "与已保存的不同", partial: "部分行已有单价", currency: "文件中无币种，保持", files: "文件内容不一致，请选择一个", notFound: "找不到 ID", unreadable: "无法读取该值", brandZh: "无法翻译：请输入英文，或勾选保留", translated: "机器翻译：请核对后勾选",
+    all: "全选", manual: "需要手动选择（不包含在全选中）" },
 };
 
 export default function MissingImport({ list, label, onChanged }) {
@@ -36,6 +38,17 @@ export default function MissingImport({ list, label, onChanged }) {
     const n = new Set(prev);
     if (n.has(c.key)) n.delete(c.key);
     else { plan.changes.filter((x) => x.slot === c.slot).forEach((x) => n.delete(x.key)); n.add(c.key); }
+    return n;
+  });
+  // Select all: ticks every change, including the machine-translated ones, except the ones that cannot be decided in bulk:
+  // "files" (two files disagree: one must be picked), "brandZh" (a Chinese brand name that was not translated) and "conflict" (would overwrite a saved value)
+  const bulk = (plan?.changes || []).filter((c) => !["files", "brandZh", "conflict"].includes(c.warn));
+  const manual = (plan?.changes.length || 0) - bulk.length;
+  const allOn = bulk.length > 0 && bulk.every((c) => on.has(c.key));
+  const toggleAll = () => setOn((prev) => {
+    const n = new Set(prev);
+    if (allOn) bulk.forEach((c) => n.delete(c.key));
+    else bulk.forEach((c) => n.add(c.key));
     return n;
   });
   // a brand name cannot be translated automatically: it can be typed in English here before applying
@@ -67,6 +80,15 @@ export default function MissingImport({ list, label, onChanged }) {
       {plan && (
         <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
           {!plan.changes.length && <p className="p-4 text-sm text-slate-500">{s.none}</p>}
+          {bulk.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-sm">
+              <label className="flex cursor-pointer items-center gap-3 font-medium text-slate-700">
+                <input type="checkbox" className="h-4 w-4 shrink-0 accent-sky-600" checked={allOn} onChange={toggleAll} />
+                {s.all} ({bulk.filter((c) => on.has(c.key)).length}/{bulk.length})
+              </label>
+              {manual > 0 && <span className="text-xs text-amber-700">{manual} {s.manual}</span>}
+            </div>
+          )}
           <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
             {plan.changes.map((c) => (
               <li key={c.key}><label className="flex cursor-pointer gap-3 px-4 py-2.5 text-sm">
