@@ -3,10 +3,10 @@ import { Search, X, SlidersHorizontal } from "lucide-react";
 import PeriodBar from "./PeriodBar";
 import SearchSelect from "./SearchSelect";
 import { useI18n } from "../lib/i18n";
-import { COLORS, CURRENCIES, LOGOS, VISCOSITIES, num, logoBase, localISO, deliveryCode } from "../lib/utils";
+import { COLORS, CURRENCIES, LOGOS, VISCOSITIES, num, logoBase, localISO, deliveryCode, totals, isOther } from "../lib/utils";
 import { missingOfDelivery, missingPrice } from "../lib/missing";
 
-export const emptyFilters = { q: "", customer: "", year: "", month: "", from: "", to: "", currency: "", color: "", thick: "", width: "", length: "", visc: "", logo: "", miss: "", added: "" };   // miss: "" | any | fu | price      added: "" | today | 7 | 30 | m:YYYY-MM  (the day the delivery was SAVED in the system)
+export const emptyFilters = { q: "", customer: "", year: "", month: "", from: "", to: "", currency: "", color: "", thick: "", qtyMin: "", qtyMax: "", sqmMin: "", sqmMax: "", totalMin: "", totalMax: "", visc: "", logo: "", miss: "", added: "" };   // miss: "" | any | fu | price      added: "" | today | 7 | 30 | m:YYYY-MM  (the day the delivery was SAVED in the system)
 
 // has the delivery been saved in the system in the chosen period?
 const addedMatch = (d, added) => {
@@ -20,6 +20,16 @@ const addedMatch = (d, added) => {
   if (added === "7" || added === "30") return a >= localISO(new Date(Date.now() - (Number(added) - 1) * 86400000));
   return added.startsWith("m:") ? a.slice(0, 7) === added.slice(2) : true;
 };
+// totals of the WHOLE delivery (quantity, m2, amount): a range with only a minimum or only a maximum is fine
+const RANGES = [["qty", "qty"], ["sqm", "sqm"], ["total", "total"]];   // [filter key, label key]
+const has = (v) => String(v ?? "").trim() !== "";
+const inRange = (x, min, max) => (!has(min) || x >= num(min) - 1e-9) && (!has(max) || x <= num(max) + 1e-9);
+const totalsMatch = (d, f) => {
+  if (!RANGES.some(([k]) => has(f[`${k}Min`]) || has(f[`${k}Max`]))) return true;
+  const T = totals(d);
+  if ((has(f.sqmMin) || has(f.sqmMax)) && isOther(d)) return false;   // a delivery counted in kg has no m2
+  return inRange(T.qty, f.qtyMin, f.qtyMax) && inRange(T.sqm, f.sqmMin, f.sqmMax) && inRange(T.total, f.totalMin, f.totalMax);
+};
 const missMatch = (d, miss) => !miss || (miss === "fu" ? missingOfDelivery(d).length > 0 : miss === "price" ? missingPrice(d).length > 0 : missingOfDelivery(d).length + missingPrice(d).length > 0);
 
 export function applyFilters(list, f, customers = []) {
@@ -27,7 +37,7 @@ export function applyFilters(list, f, customers = []) {
   const byId = new Map(customers.map((c) => [c.id, c]));
   const names = (d) => { const c = byId.get(d.customerId); return c ? `${c.nameEn} ${c.nameZh} ${c.code}`.toLowerCase() : ""; };
   return list.filter((d) =>
-    addedMatch(d, f.added) && missMatch(d, f.miss) &&
+    addedMatch(d, f.added) && missMatch(d, f.miss) && totalsMatch(d, f) &&
     (!q || d.buyer.toLowerCase().includes(q) || d.orderNo.toLowerCase().includes(q) || deliveryCode(d).toLowerCase().includes(q.replace(/^#/, "")) || names(d).includes(q)) &&
     (!f.customer || (f.customer.startsWith("b:") ? !d.customerId && d.buyer.trim().toLowerCase() === f.customer.slice(2) : d.customerId === f.customer)) &&
     (!f.year || d.date.slice(0, 4) === f.year) && (!f.month || +d.date.slice(5, 7) === +f.month) &&
@@ -35,8 +45,7 @@ export function applyFilters(list, f, customers = []) {
     (!f.currency || d.currency === f.currency) &&
     d.items.some((i) =>
       (!f.color || i.color === f.color) && (!f.visc || i.viscosity === f.visc) && (!f.logo || logoBase(i.logo) === f.logo) &&
-      (!f.thick || num(i.thickness) === num(f.thick)) && (!f.width || Math.abs(num(i.width) - num(f.width)) < 1e-9) &&
-      (!f.length || num(i.length) === num(f.length))));
+      (!f.thick || num(i.thickness) === num(f.thick))));
 }
 
 const inp = "w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -44,7 +53,7 @@ function Label({ text, children }) {
   return <label className="block min-w-0 text-xs font-medium text-slate-500">{text}<div className="mt-1">{children}</div></label>;
 }
 // keys that live in the "More filters" panel (year / month are always visible in the period bar)
-const PANEL_KEYS = ["from", "to", "currency", "color", "thick", "width", "length", "visc", "logo"];
+const PANEL_KEYS = ["from", "to", "currency", "color", "thick", "visc", "logo"];
 
 // text of the selected period, e.g. "Nov 2026" / "2026" / "1 Nov → 30 Nov" / "All time"
 export function periodLabel(f, t, m) {
@@ -62,7 +71,7 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value });
   const cname = (x) => (lang === "zh" ? x.nameZh || x.nameEn : x.nameEn);
   const loose = [...new Map(list.filter((d) => !d.customerId).map((d) => [d.buyer.trim().toLowerCase(), d.buyer.trim()])).entries()];
-  const active = PANEL_KEYS.filter((k) => value[k]).length;
+  const active = PANEL_KEYS.filter((k) => value[k]).length + RANGES.filter(([k]) => has(value[`${k}Min`]) || has(value[`${k}Max`])).length;
   const dirty = JSON.stringify(value) !== JSON.stringify(emptyFilters);
   const customerOptions = [
     { value: "", label: t("allCustomers") },
@@ -90,8 +99,7 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
   if (value.visc) chips.push({ id: "visc", label: `${t("viscosity")}: ${o(value.visc)}`, clear: { visc: "" } });
   if (value.logo) chips.push({ id: "logo", label: o(value.logo), clear: { logo: "" } });
   if (value.thick) chips.push({ id: "thick", label: `${t("thickness")}: ${value.thick}`, clear: { thick: "" } });
-  if (value.width) chips.push({ id: "width", label: `${t("width")}: ${value.width}`, clear: { width: "" } });
-  if (value.length) chips.push({ id: "length", label: `${t("length")}: ${value.length}`, clear: { length: "" } });
+  RANGES.forEach(([k, key]) => { if (has(value[`${k}Min`]) || has(value[`${k}Max`])) chips.push({ id: k, label: `${t(key)}: ${has(value[`${k}Min`]) ? value[`${k}Min`] : "…"} – ${has(value[`${k}Max`]) ? value[`${k}Max`] : "…"}`, clear: { [`${k}Min`]: "", [`${k}Max`]: "" } }); });
 
   return (
     <div className="border-b border-slate-100">
@@ -157,12 +165,25 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
           <div>
             <p className="text-sm font-semibold text-slate-700">{t("advanced")}</p>
             <p className="mb-3 text-xs text-slate-400">{t("advHint")}</p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3">
               <Label text={t("thickness")}><input type="number" step="any" inputMode="decimal" className={inp} value={value.thick} onChange={set("thick")} /></Label>
-              <Label text={t("width")}><input type="number" step="any" inputMode="decimal" className={inp} value={value.width} onChange={set("width")} /></Label>
-              <Label text={t("length")}><input type="number" step="any" inputMode="decimal" className={inp} value={value.length} onChange={set("length")} /></Label>
               <Label text={t("viscosity")}><select className={inp} value={value.visc} onChange={set("visc")}><option value="">{t("any")}</option>{VISCOSITIES.map((x) => <option key={x} value={x}>{o(x)}</option>)}</select></Label>
               <Label text={t("logo")}><select className={inp} value={value.logo} onChange={set("logo")}><option value="">{t("any")}</option>{LOGOS.map((x) => <option key={x} value={x}>{o(x)}</option>)}</select></Label>
+            </div>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-700">{t("fltTotals")}</p>
+            <p className="mb-3 text-xs text-slate-400">{t("fltTotalsHint")}</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {RANGES.map(([k, key]) => (
+                <Label key={k} text={t(key)}>
+                  <div className="flex items-center gap-2">
+                    <input type="number" step="any" inputMode="decimal" placeholder={t("fltMin")} className={inp} value={value[`${k}Min`]} onChange={set(`${k}Min`)} />
+                    <span className="text-slate-300">–</span>
+                    <input type="number" step="any" inputMode="decimal" placeholder={t("fltMax")} className={inp} value={value[`${k}Max`]} onChange={set(`${k}Max`)} />
+                  </div>
+                </Label>
+              ))}
             </div>
           </div>
         </div>

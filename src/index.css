@@ -354,7 +354,7 @@ html.dark .border-violet-300{border-color:rgba(167,139,250,.5)}
 
 /* DragScroll: grab the sheet / table with the mouse and pull it sideways. Open hand over it, closed hand while pulling */
 .drag-scroll, .drag-scroll * { cursor: grab; }
-.drag-scroll button, .drag-scroll a, .drag-scroll input, .drag-scroll select, .drag-scroll label, .drag-scroll summary, .drag-scroll [role=button] { cursor: pointer; }
+.drag-scroll :is(button, a, input, select, label, summary, [role=button]), .drag-scroll :is(button, a, label, summary, [role=button]) * { cursor: pointer; }   /* the icons inside a button too (they used to show the hand) */
 .drag-scroll.is-dragging { user-select: none; -webkit-user-select: none; }
 .drag-scroll.is-dragging * { pointer-events: none; }
 html.dragging-hand, html.dragging-hand * { cursor: grabbing !important; user-select: none !important; }

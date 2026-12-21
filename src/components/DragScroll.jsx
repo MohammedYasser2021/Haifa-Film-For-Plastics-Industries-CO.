@@ -37,7 +37,7 @@ export default function DragScroll({ axis = "both", className = "", children, ..
     };
     const down = (e) => {
       if (e.pointerType !== "mouse" || e.button !== 0) return;
-      if (e.target.closest("button, a, input, select, textarea, label, summary, [role='button'], [data-nodrag]")) return;
+      if (e.target.closest("input, select, textarea, [data-nodrag]")) return;   // a press on a button or link can still start a drag: a plain click on it keeps working (a drag never counts as a click)
       const can = el.scrollWidth > el.clientWidth + 1 || (axis === "both" && el.scrollHeight > el.clientHeight + 1);
       if (!can) return;
       s = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };

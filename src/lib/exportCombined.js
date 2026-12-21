@@ -35,8 +35,7 @@ export function fileName(f, customers, { count, total, start = "" }) {
   if (f.color) parts.push(f.color);
   if (f.logo) parts.push(logoBase(f.logo) === "Logo" ? "Logo" : "No-Logo");
   if (f.thick) parts.push(`${f.thick}mic`);
-  if (f.width) parts.push(`width-${f.width}`);
-  if (f.length) parts.push(`length-${f.length}`);
+  for (const [k, n] of [["qty", "qty"], ["sqm", "sqm"], ["total", "total"]]) if (f[`${k}Min`] || f[`${k}Max`]) parts.push(`${n}-${f[`${k}Min`] || ""}to${f[`${k}Max`] || ""}`);
   if (f.visc) parts.push(`viscosity-${f.visc}`);
   if (f.q.trim()) parts.push(`search-${f.q.trim()}`);
   if (!parts.length && !start) parts.push("All-deliveries", localISO());
