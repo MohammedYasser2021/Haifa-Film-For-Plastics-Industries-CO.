@@ -83,6 +83,7 @@ const ASK = {
 };
 const HEAD = "Mr. Fu 您好，";
 const INTRO = "下面的发货单缺少信息，请补充：";
+const REMIND_INTRO = "提醒：下面的发货单我之前已经询问过，仍然缺少信息，请尽快补充：";
 const REPLY = "请直接回复此消息。";
 const THANKS = "谢谢！";
 
@@ -98,10 +99,10 @@ function block(e, n) {
 }
 
 // entries: [{ delivery, missing, invoice? }]  ->  one or more messages (a long list is cut at a delivery boundary so the WhatsApp link stays short enough)
-export function buildMessages(entries, { url = "", maxEncoded = 3500 } = {}) {
+export function buildMessages(entries, { url = "", maxEncoded = 3500, reminder = false } = {}) {
   if (!entries.length) return [];
   const blocks = entries.map((e, i) => block(e, i + 1));
-  const head = () => `${HEAD}\n${INTRO}\n\n`;
+  const head = () => `${HEAD}\n${reminder ? REMIND_INTRO : INTRO}\n\n`;
   const foot = `\n${REPLY}${url ? `\n${url}` : ""}\n${THANKS}`;
   const enc = (arr) => encodeURIComponent(head() + arr.join("\n") + foot).length;
   const groups = [];
@@ -184,10 +185,10 @@ function priceBlock(e, n) {
   const { color, logo } = colorLogo(d);
   return `*${n}) ${who}*\n${size ? `   - ${size}\n` : ""}   - Color: ${color}\n   - Logo: ${logo}\n   - Unit price per ${kg ? "kg" : "sqm"} + currency${rows ? `  [${rows}]` : ""}\n`;
 }
-export function buildPriceMessages(entries, { url = "", maxEncoded = 3500, name = RECIPIENTS.price.name } = {}) {
+export function buildPriceMessages(entries, { url = "", maxEncoded = 3500, name = RECIPIENTS.price.name, reminder = false } = {}) {
   if (!entries.length) return [];
   const blocks = entries.map((e, i) => priceBlock(e, i + 1));
-  const head = () => `Hello ${name},\nI need the unit price for these deliveries:\n\n`;
+  const head = () => `Hello ${name},\n${reminder ? "Reminder: I am still waiting for the unit price of these deliveries:" : "I need the unit price for these deliveries:"}\n\n`;
   const foot = `\nPlease reply here with the prices.${url ? `\n${url}` : ""}\nThank you!`;
   const enc = (arr) => encodeURIComponent(head() + arr.join("\n") + foot).length;
   const groups = [];

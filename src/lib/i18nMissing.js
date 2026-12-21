@@ -19,6 +19,9 @@ export const missingTexts = {
     reqNothingApplied: "The answers did not change anything.", reqDone: "Mark as done", reqDeleteAsk: "Delete this request?", reqDeleted: "Request deleted",
     reqNoTable: "The requests table is not created yet. Run supabase-requests.sql once in Supabase (SQL Editor), then refresh.", reqLoadError: "Could not load the requests.",
     reqBrandPh: "Brand name exactly as written", reqOrderPh: "e.g. HFXXX20261201", reqAnswerOf: "Answer", reqRefresh: "Refresh", reqShowDone: "Show finished",
+    askToday: "Asked today", askDaysAgo: "Asked {0} days ago", askTimes: "sent {0} times", askRemindedToday: "reminded today", askStopWaiting: "Stop waiting", askMarkSent: "Mark as sent", askBatchSent: "Sent {0}", askWaitingDays: "waiting {0} days", askBatchCount: "{0} deliveries", askMarkedSent: "Saved as sent", askRemindWA: "Send reminder on WhatsApp",
+    askTabWait: "Waiting for answer", askWaitFu: "Waiting for Mr. Fu", askWaitPrice: "Waiting for Siham / Bessie", askWaitNone: "Nothing is waiting for an answer.", askWaitHint: "Sent and not answered yet. Late ones (2+ days) are ticked: send them a reminder in one click.",
+    askNoTable: "The ask log is not created yet. Run supabase-ask-log.sql once in Supabase (SQL Editor), then refresh.", askStopped: "Removed from the waiting list", askLogFail: "The message was opened but could not be written in the log.", askDone: "Answered (not missing any more)", askShowDone: "Show answered", askOldest: "Oldest: {0} days",
   },
   zh: {
     fltMissing: "缺少信息", fltAny: "全部", fltFu: "Fu 先生", fltPrice: "Siham", fltAdded: "添加时间", fltToday: "今天", fltYesterday: "昨天", fltWeek: "本周（周六起）", flt7: "最近 7 天", flt30: "最近 30 天", fltMonth: "选择月份…", missBadgeFu: "Fu 先生", missBadgePrice: "Siham",
@@ -39,5 +42,8 @@ export const missingTexts = {
     reqNothingApplied: "回答没有改变任何内容。", reqDone: "标记为完成", reqDeleteAsk: "删除此询问？", reqDeleted: "询问已删除",
     reqNoTable: "询问表尚未创建。请在 Supabase（SQL Editor）运行一次 supabase-requests.sql，然后刷新。", reqLoadError: "无法加载询问记录。",
     reqBrandPh: "按单据上写的原样输入品牌名", reqOrderPh: "例如 HFXXX20261201", reqAnswerOf: "回答", reqRefresh: "刷新", reqShowDone: "显示已完成",
+    askToday: "今天已询问", askDaysAgo: "已询问 {0} 天", askTimes: "已发送 {0} 次", askRemindedToday: "今天已提醒", askStopWaiting: "不再等待", askMarkSent: "标记为已发送", askBatchSent: "{0} 发送", askWaitingDays: "已等待 {0} 天", askBatchCount: "{0} 张发货单", askMarkedSent: "已记录为已发送", askRemindWA: "在 WhatsApp 发送提醒",
+    askTabWait: "等待回复", askWaitFu: "等待 Fu 先生回复", askWaitPrice: "等待 Siham / Bessie 回复", askWaitNone: "没有等待回复的询问。", askWaitHint: "已发送但尚未回复。已超过 2 天的会自动勾选：一键发送提醒。",
+    askNoTable: "询问记录表尚未创建。请在 Supabase（SQL Editor）运行一次 supabase-ask-log.sql，然后刷新。", askStopped: "已从等待列表移除", askLogFail: "消息已打开，但无法写入记录。", askDone: "已回复（不再缺少）", askShowDone: "显示已回复", askOldest: "最久：{0} 天",
   },
 };
