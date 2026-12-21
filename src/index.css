@@ -29,9 +29,11 @@ input[type=number] { -moz-appearance: textfield; }
 .glow { animation: glow 3s ease-in-out infinite; }
 .scan { animation: scan 3s ease-in-out infinite; }
 .float-y { animation: float-y 5s ease-in-out infinite; }
+@keyframes load-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.load-bar { animation: load-slide 1.4s ease-in-out infinite; }
 .rise-in { animation: rise-in .7s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .gear-slow, .gear-slow-rev, .smoke, .belt, .glow, .scan, .float-y, .rise-in { animation: none; }
+  .gear-slow, .gear-slow-rev, .smoke, .belt, .glow, .scan, .float-y, .rise-in, .load-bar { animation: none; }
 }
 
 /* ---------- brand (logo: sky blue + gold on navy) ---------- */
