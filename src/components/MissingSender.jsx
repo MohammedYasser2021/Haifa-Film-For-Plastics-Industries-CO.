@@ -26,10 +26,12 @@ export default function MissingSender({ entries, title, hint, who = "fu", onEdit
   const [phone, setPhone] = useState(() => getPhone(who));
   const price = who === "price";
   const [phone2, setPhone2] = useState(() => getPhone(PRICE_ALSO.key));
-  const targets = price ? [{ name: RECIPIENTS.price.name, phone }, { name: PRICE_ALSO.name, phone: phone2 }] : [{ name: RECIPIENTS[who].name, phone }];
+  const targets = price ? [{ name: RECIPIENTS.price.name, phone }, { name: PRICE_ALSO.name, phone: phone2, second: true }] : [{ name: RECIPIENTS[who].name, phone }];
   const isOn = (e) => pick[e.key] ?? !e.asked;
   const picked = entries.filter(isOn);
   const messages = useMemo(() => (price ? buildPriceMessages : buildMessages)(picked, { url: "" }), [picked.map((e) => e.key).join("|"), price]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Bessie gets the same list, greeted by her own name
+  const messages2 = useMemo(() => (price ? buildPriceMessages(picked, { name: PRICE_ALSO.name }) : []), [picked.map((e) => e.key).join("|"), price]);   // eslint-disable-line react-hooks/exhaustive-deps
   const allOn = entries.length > 0 && picked.length === entries.length;
   const unsaved = picked.some((e) => !e.saved);
 
@@ -77,7 +79,7 @@ export default function MissingSender({ entries, title, hint, who = "fu", onEdit
         {messages.length > 1 && <p className="text-xs text-slate-500">{fill(t("missLongHint"), messages.length)}</p>}
         {unsaved && <p className="flex items-start gap-1.5 text-xs text-amber-700"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{t("missSaveFirst")}</p>}
         <div className="flex flex-wrap gap-2">
-          {targets.map((tg) => messages.map((m, i) => (
+          {targets.map((tg) => (tg.second ? messages2 : messages).map((m, i) => (
             <a key={`${tg.name}${i}`} href={waLink(tg.phone, m)} target="_blank" rel="noopener noreferrer" className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}><MessageCircle size={16} />{messages.length > 1 ? fill(t("missWAPart"), i + 1, messages.length) : t("missWA")}{targets.length > 1 ? ` · ${tg.name}` : ""}</a>
           )))}
           <button type="button" disabled={!picked.length} onClick={excel} className={`${btn} border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100`}><FileSpreadsheet size={16} />{t("missExcel")}</button>

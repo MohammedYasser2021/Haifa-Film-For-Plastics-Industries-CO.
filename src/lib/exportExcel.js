@@ -80,7 +80,7 @@ export function writeDelivery(ws, d, { lang = "en", buyer } = {}, o = 0) {
     });
     set(`E${r}`, num(it.width)); set(`F${r}`, num(it.length)); set(`G${r}`, num(it.qty));
     set(`H${r}`, { formula: `E${r}*F${r}*G${r}`, result: itemSqm(it) });
-    set(`I${r}`, num(it.price), { fmt: money });
+    set(`I${r}`, num(it.price), { fmt: `#,##0.00#" ${cur}"` });
     set(`J${r}`, { formula: `H${r}*I${r}`, result: itemTotal(it) }, { fmt: money });
   });
   fitLogoRows(ws, d, lang, first, spans);
@@ -153,7 +153,7 @@ function writeAdhesiveDelivery(ws, d, { lang = "en", buyer } = {}, o = 0) {
     });
     set(`E${r}`, num(it.width)); set(`F${r}`, num(it.length)); set(`G${r}`, num(it.qty));
     set(`H${r}`, num(it.gw), { fmt: "0.0#" }); set(`I${r}`, num(it.nw), { fmt: "0.0#" });
-    set(`J${r}`, num(it.price), { fmt: money });
+    set(`J${r}`, num(it.price), { fmt: `#,##0.00#" ${cur}"` });
     set(`K${r}`, { formula: `I${r}*J${r}`, result: itemTotal(it) }, { fmt: money });
   });
   fitLogoRows(ws, d, lang, first, spans);

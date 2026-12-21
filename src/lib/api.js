@@ -18,11 +18,17 @@ const fromRow = (r) => {
   };
 };
 
+// the database returns a limited number of rows per request (1000 by default), so we read page after page until nothing is left
 export async function fetchDeliveries() {
-  const { data, error } = await supabase.from("deliveries").select("*, delivery_items(*)")
-    .order("delivery_date", { ascending: false }).order("created_at", { ascending: false });
-  if (error) throw error;
-  return data.map(fromRow);
+  const all = [];
+  for (;;) {
+    const { data, error } = await supabase.from("deliveries").select("*, delivery_items(*)")
+      .order("delivery_date", { ascending: false }).order("created_at", { ascending: false }).order("id")
+      .range(all.length, all.length + 999);
+    if (error) throw error;
+    if (!data.length) return all.map(fromRow);
+    all.push(...data);
+  }
 }
 
 // header + rows are saved in ONE database transaction (see supabase-save-fn.sql)

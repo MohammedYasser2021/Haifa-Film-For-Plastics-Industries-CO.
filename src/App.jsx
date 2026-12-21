@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, X, Upload } from "lucide-react";
+import { Plus, Trash2, X, Upload, FileSpreadsheet, FileText } from "lucide-react";
 import { useAuth } from "./lib/auth";
 import { useI18n } from "./lib/i18n";
 import { fetchDeliveries, fetchCustomers, saveDelivery, deleteDelivery, deleteDeliveries } from "./lib/api";
 import { emptyDelivery, sortList, duplicateDelivery, deliveryCode } from "./lib/utils";
-import { exportExcel } from "./lib/exportExcel";
-import { exportPdf } from "./lib/exportPdf";
+import { exportPdf, exportPdfMany } from "./lib/exportPdf";
+import { exportCombined, fileName, deliveryName, startName } from "./lib/exportCombined";
 import { useFeedback } from "./components/Feedback";
 import { PageLoader } from "./components/Spinner";
 import AppShell from "./components/AppShell";
@@ -79,6 +79,22 @@ export default function App() {
   useEffect(() => setPg(1), [filters, sort, size]);
   useEffect(() => setSelected((p) => { const ids = new Set(list.map((d) => d.id)); const n = new Set([...p].filter((id) => ids.has(id))); return n.size === p.size ? p : n; }), [list]);   // forget ids that no longer exist
 
+  // actions work only on ticked deliveries that the current filters show, so nothing hidden is deleted or exported
+  const picked = sorted.filter((d) => selected.has(d.id));
+  const [exporting, setExporting] = useState(false);
+  const manyName = () => fileName(filters, customers, { count: picked.length, total: sorted.length, start: startName(picked, label) });
+  const pdfMany = async () => {
+    setExporting(true);
+    try { await exportPdfMany(picked.map(noNotes), { lang, buyer: label }, manyName().replace(/xlsx$/, "pdf")); success(t("downloaded")); }
+    catch { error(t("exportError")); }
+    setExporting(false);
+  };
+  const excelMany = async () => {
+    setExporting(true);
+    try { await exportCombined(picked, { lang, label, filename: manyName() }); success(t("downloaded")); }
+    catch { error(t("exportError")); }
+    setExporting(false);
+  };
   const close = useCallback(() => setModal(null), []);
   const canDelete = ["owner", "admin"].includes(role);
   const isNew = modal?.type === "form" && !list.some((x) => x.id === modal.delivery.id);
@@ -104,11 +120,13 @@ export default function App() {
     try { const n = await deleteDeliveries(ids); setSelected(new Set()); await reload(); success(`${t("deletedN")}: ${n}`); }
     catch (e) { error(e.message === "DENIED" ? t("onlyAdmin") : t("saveError")); }
   };
+  const noNotes = (d) => ({ ...d, notes: "" });   // notes are private: never written into an export
   const download = (fn) => async (d) => {
-    try { await fn(d, { lang, buyer: label(d) }); success(t("downloaded")); } catch { error(t("exportError")); }
+    try { await fn(noNotes(d), { lang, buyer: label(d) }); success(t("downloaded")); } catch { error(t("exportError")); }
   };
-  const doExcel = download(exportExcel);
-  const doPdf = download(exportPdf);
+  // single downloads are named Customer_date
+  const doExcel = download((d, o) => exportCombined([d], { lang: o.lang, label: () => o.buyer, filename: `${deliveryName(d, o.buyer)}.xlsx` }));
+  const doPdf = download((d, o) => exportPdf(d, o, `${deliveryName(d, o.buyer)}.pdf`));
 
   // a page the role may not open falls back to deliveries
   const allowed = ["users", "backup"].includes(page) ? role === "owner" : ["missing", "production", "files", "contacts", "abbreviations"].includes(page) ? ["owner", "admin", "editor"].includes(role) : true;
@@ -142,22 +160,27 @@ export default function App() {
           <Stats list={filtered} caption={periodLabel(filters, t, m)} />
           <div className={card}>
             <Filters value={filters} onChange={setFilters} customers={customers} list={list} />
-            <CustomerExport filtered={filtered} label={label} />
+            <CustomerExport filtered={filtered.map(noNotes)} label={label} />
             <SortBar sort={sort} onSort={setSort} size={size} onSize={setSize} total={sorted.length} />
-            {canDelete && (selected.size > 0 || role === "owner") && (
+            {sorted.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 text-sm">
-                {selected.size > 0 && <>
-                  <span className="font-medium text-slate-700">{selected.size} {t("selectedN")}</span>
-                  <button onClick={() => removeMany([...selected], "deleteManyTitle", "deleteManyMsg", false)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"><Trash2 size={14} />{t("deleteSelected")} ({selected.size})</button>
+                {picked.length < sorted.length && (
+                  <button onClick={() => setSelected(new Set(sorted.map((d) => d.id)))} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">{t("missSelectAll")} ({sorted.length})</button>
+                )}
+                {picked.length > 0 && <>
+                  <span className="font-medium text-slate-700">{picked.length} {t("selectedN")}</span>
+                  <button disabled={exporting} onClick={excelMany} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"><FileSpreadsheet size={14} />{t("excel")} ({picked.length})</button>
+                  <button disabled={exporting} onClick={pdfMany} className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-700 disabled:opacity-50"><FileText size={14} />{t("pdf")} ({picked.length})</button>
+                  {canDelete && <button disabled={exporting} onClick={() => removeMany(picked.map((d) => d.id), "deleteManyTitle", "deleteManyMsg", false)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"><Trash2 size={14} />{t("deleteSelected")} ({picked.length})</button>}
                   <button onClick={() => setSelected(new Set())} className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"><X size={14} />{t("clearSel")}</button>
                 </>}
-                {role === "owner" && sorted.length > 0 && (
-                  <button onClick={() => removeMany(sorted.map((d) => d.id), "deleteAllTitle", "deleteAllMsg", true)} className="ms-auto flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"><Trash2 size={14} />{t("deleteAll")} ({sorted.length})</button>
+                {role === "owner" && (
+                  <button disabled={exporting} onClick={() => removeMany(sorted.map((d) => d.id), "deleteAllTitle", "deleteAllMsg", true)} className="ms-auto flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"><Trash2 size={14} />{t("deleteAll")} ({sorted.length})</button>
                 )}
               </div>
             )}
             <DeliveryTable list={shown} sort={sort} onSort={setSort} label={label}
-              selected={canDelete ? selected : null} onToggle={toggleOne} onTogglePage={togglePage}
+              selected={selected} onToggle={toggleOne} onTogglePage={togglePage}
               onView={(d) => setModal({ type: "view", delivery: d })}
               onEdit={(d) => setModal({ type: "form", delivery: d })}
               onDuplicate={(d) => setModal({ type: "form", delivery: duplicateDelivery(d) })}

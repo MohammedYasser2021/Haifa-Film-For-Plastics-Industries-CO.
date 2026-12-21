@@ -80,6 +80,7 @@ export const dateText = (iso, lang = "en") => { const [y, m, d] = iso.split("-")
 
 // the text of one spec cell in a delivery sheet (Excel / PDF), in the chosen language
 export const specText = (it, key, lang = "en") => {
+  if (key === "thickness" && !(num(it.thickness) > 0)) return "";   // not known yet: leave the cell empty, not "0 mic"
   if (key === "thickness") return lang === "zh" ? `${it.thickness} 微米` : `${it.thickness} mic`;
   if (key === "logo") { const b = logoBrand(it.logo).trim(); return b ? `${optText("Logo", lang)}\n${b}` : optText(logoBase(it.logo), lang); }
   return optText(it[key], lang);

@@ -196,8 +196,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     });
   };
   const submit = async () => {
-    const needThick = !adhesive && !isOther(d);   // regular film: thickness is part of the spec
-    const ok = isRealDate(d.date) && d.buyer.trim() && d.items.length && d.items.every((i) => num(i.width) && num(i.length) && num(i.qty) && (!adhesive || num(i.nw)) && (!needThick || num(i.thickness) > 0));   // Adhesive Film: the net weight is what is priced
+    const ok = isRealDate(d.date) && d.buyer.trim() && d.items.length && d.items.every((i) => num(i.width) && num(i.length) && num(i.qty) && (!adhesive || num(i.nw)));   // thickness and price may be added later; Adhesive Film: the net weight is what is priced
     if (!ok) return setErr(true);
     setBusy(true);
     const code = customers.find((x) => x.id === d.customerId)?.code || "";

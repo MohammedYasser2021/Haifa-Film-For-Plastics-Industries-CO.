@@ -2,11 +2,14 @@ import React from "react";
 import { SUPPLIER, totals, itemSqm, itemTotal, plain, money, dateText, curText, colSpans, SPEC_COLS, specText, exportNotes, isAdhesive } from "../lib/utils";
 
 // Pixel layout copied from the original Excel (column widths / row heights in pt * 1.333)
-const W = [88, 72, 72, 82, 93, 80, 80, 86, 90, 150];
+const W = [88, 72, 72, 82, 93, 80, 80, 100, 86, 140];
 // Adhesive Film sheet: one more column (Gross + Net weight instead of Total SQM), same total width
 const WA = [80, 64, 64, 76, 82, 72, 74, 76, 76, 90, 139];
 export const SHEET_WIDTH = W.reduce((a, b) => a + b);
 const cell = "border border-black px-1 align-middle text-center";
+
+// a price like 0.146 must not be printed as 0.15
+const unitPrice = (v) => Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 // lang: the values (colour, viscosity, currency, date, buyer) follow it; buyer = the name to print (Chinese name when the language is Chinese)
 export default function DeliverySheet({ delivery: d, exporting = false, lang = "en", buyer }) {
@@ -44,7 +47,7 @@ export default function DeliverySheet({ delivery: d, exporting = false, lang = "
             <td className={cell}>{plain(it.length || 0)}</td>
             <td className={cell}>{plain(it.qty || 0)}</td>
             {adh ? <><td className={cell}>{plain(it.gw || 0)}</td><td className={cell}>{plain(it.nw || 0)}</td></> : <td className={cell}>{plain(itemSqm(it))}</td>}
-            <td className={cell}>{money(it.price || 0)} {cur}</td>
+            <td className={cell}>{unitPrice(it.price)} {cur}</td>
             <td className={cell}>{money(itemTotal(it))} {cur}</td>
           </tr>
         ))}

@@ -1,4 +1,4 @@
-import { num, COLORS, VISCOSITIES, logoBase, logoBrand, makeLogo, dateText, itemSqm } from "./utils";
+import { num, optText, COLORS, VISCOSITIES, logoBase, logoBrand, makeLogo, dateText, itemSqm } from "./utils";
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // "What is missing on this delivery note?"  +  the message that asks the factory (Mr. Fu) for it.
@@ -20,7 +20,7 @@ export const FU = { name: "Mr. Fu", phone: "01098651775", username: "fo" };
 // who is asked for what:  "fu" = the factory (details written on the note),  "price" = Mrs. Siham (the unit price, which the factory never knows)
 export const RECIPIENTS = { fu: { name: "Mr. Fu", phone: FU.phone }, price: { name: "Ms. Siham", phone: "01015059171" } };
 // the unit-price message goes to Ms. Siham AND to Bessie (same message, two WhatsApp chats)
-export const PRICE_ALSO = { key: "bessie", name: "Bessie", phone: "8613677648374" };
+export const PRICE_ALSO = { key: "bessie", name: "Ms. Bessie", phone: "8613677648374" };
 RECIPIENTS[PRICE_ALSO.key] = { name: PRICE_ALSO.name, phone: PRICE_ALSO.phone };
 export const getPhone = (who) => { try { return localStorage.getItem(`phone_${who}`) || RECIPIENTS[who].phone; } catch { return RECIPIENTS[who].phone; } };
 export const setPhone = (who, v) => { try { localStorage.setItem(`phone_${who}`, v); } catch { /* ignore */ } };
@@ -101,9 +101,9 @@ function block(e, n) {
 export function buildMessages(entries, { url = "", maxEncoded = 3500 } = {}) {
   if (!entries.length) return [];
   const blocks = entries.map((e, i) => block(e, i + 1));
-  const head = (n, N) => `${HEAD}${N > 1 ? ` (${n}/${N})` : ""}\n${INTRO}\n\n`;
+  const head = () => `${HEAD}\n${INTRO}\n\n`;
   const foot = `\n${REPLY}${url ? `\n${url}` : ""}\n${THANKS}`;
-  const enc = (arr) => encodeURIComponent(head(9, 9) + arr.join("\n") + foot).length;
+  const enc = (arr) => encodeURIComponent(head() + arr.join("\n") + foot).length;
   const groups = [];
   let cur = [];
   for (const b of blocks) {
@@ -111,7 +111,7 @@ export function buildMessages(entries, { url = "", maxEncoded = 3500 } = {}) {
     cur.push(b);
   }
   if (cur.length) groups.push(cur);
-  return groups.map((g, i) => head(i + 1, groups.length) + g.join("\n") + foot);
+  return groups.map((g, i) => head() + g.join("\n") + foot);
 }
 
 // 01098651775 (Egyptian mobile, written locally) -> 201098651775 ; numbers that already have a country code are kept
@@ -163,6 +163,16 @@ export function missingPrice(d) {
 // everything a delivery lacks (details of the note + the price) - used for the sign in the deliveries list
 export const missingAll = (d) => [...missingOfDelivery(d), ...missingPrice(d)];
 
+// colour and logo of a delivery (the price depends on them); "?" when the note did not say it
+export function colorLogo(d) {
+  const miss = missingOfDelivery(d).map((m) => m.field);
+  const join = (get) => [...new Set(d.items.map(get).filter(Boolean))].join(" / ") || "?";
+  return {
+    color: miss.includes("color") ? "?" : join((i) => optText(i.color, "en")),
+    logo: miss.includes("logo") ? "?" : join((i) => [optText(logoBase(i.logo), "en"), logoBrand(i.logo)].filter(Boolean).join(" ")),
+  };
+}
+
 function priceBlock(e, n) {
   const d = e.delivery;
   const inv = e.invoice || invoiceOf(d);
@@ -171,14 +181,15 @@ function priceBlock(e, n) {
   const sqm = d.items.reduce((s, i) => s + itemSqm(i), 0), rolls = d.items.reduce((s, i) => s + num(i.qty), 0);
   const size = kg ? "" : `Total: ${Math.round(sqm).toLocaleString("en-US")} sqm / ${rolls} rolls`;
   const rows = rowsText(d, e.missing[0]?.rows);
-  return `*${n}) ${who}*\n${size ? `   - ${size}\n` : ""}   - Unit price per ${kg ? "kg" : "sqm"} + currency${rows ? `  [${rows}]` : ""}\n`;
+  const { color, logo } = colorLogo(d);
+  return `*${n}) ${who}*\n${size ? `   - ${size}\n` : ""}   - Color: ${color}\n   - Logo: ${logo}\n   - Unit price per ${kg ? "kg" : "sqm"} + currency${rows ? `  [${rows}]` : ""}\n`;
 }
-export function buildPriceMessages(entries, { url = "", maxEncoded = 3500 } = {}) {
+export function buildPriceMessages(entries, { url = "", maxEncoded = 3500, name = RECIPIENTS.price.name } = {}) {
   if (!entries.length) return [];
   const blocks = entries.map((e, i) => priceBlock(e, i + 1));
-  const head = (n, N) => `Hello Ms. Siham${N > 1 ? ` (${n}/${N})` : ""},\nI need the unit price for these deliveries:\n\n`;
+  const head = () => `Hello ${name},\nI need the unit price for these deliveries:\n\n`;
   const foot = `\nPlease reply here with the prices.${url ? `\n${url}` : ""}\nThank you!`;
-  const enc = (arr) => encodeURIComponent(head(9, 9) + arr.join("\n") + foot).length;
+  const enc = (arr) => encodeURIComponent(head() + arr.join("\n") + foot).length;
   const groups = [];
   let cur = [];
   for (const b of blocks) {
@@ -186,5 +197,5 @@ export function buildPriceMessages(entries, { url = "", maxEncoded = 3500 } = {}
     cur.push(b);
   }
   if (cur.length) groups.push(cur);
-  return groups.map((g, i) => head(i + 1, groups.length) + g.join("\n") + foot);
+  return groups.map((g, i) => head() + g.join("\n") + foot);
 }

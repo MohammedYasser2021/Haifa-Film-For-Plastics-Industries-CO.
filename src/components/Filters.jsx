@@ -14,6 +14,9 @@ const addedMatch = (d, added) => {
   const a = d.createdAt ? localISO(new Date(d.createdAt)) : "";
   if (!a) return false;
   if (added === "today") return a === localISO();
+  const back = (days) => { const x = new Date(); x.setDate(x.getDate() - days); return localISO(x); };
+  if (added === "yesterday") return a === back(1);
+  if (added === "week") return a >= back((new Date().getDay() + 1) % 7);   // since Saturday
   if (added === "7" || added === "30") return a >= localISO(new Date(Date.now() - (Number(added) - 1) * 86400000));
   return added.startsWith("m:") ? a.slice(0, 7) === added.slice(2) : true;
 };
@@ -76,7 +79,7 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
 
   // one removable chip per active filter, so the person always sees what the list is filtered by
   const chips = [];
-  const addedLabel = (a) => a.startsWith("m:") ? `${m(+a.slice(7))} ${a.slice(2, 6)}` : t(a === "today" ? "fltToday" : `flt${a}`);
+  const addedLabel = (a) => a.startsWith("m:") ? `${m(+a.slice(7))} ${a.slice(2, 6)}` : t({ today: "fltToday", yesterday: "fltYesterday", week: "fltWeek" }[a] || `flt${a}`);
   if (value.miss) chips.push({ id: "miss", label: `${t("fltMissing")}: ${t({ any: "fltAny", fu: "fltFu", price: "fltPrice" }[value.miss])}`, clear: { miss: "" } });
   if (value.added) chips.push({ id: "added", label: `${t("fltAdded")}: ${addedLabel(value.added)}`, clear: { added: "" } });
   if (value.year || value.month) chips.push({ id: "period", label: periodLabel({ ...value, from: "", to: "" }, t, m), clear: { year: "", month: "" } });
@@ -120,7 +123,7 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-24 shrink-0 text-xs font-semibold text-slate-500">{t("fltAdded")}</span>
-            {[["today", "fltToday"], ["7", "flt7"], ["30", "flt30"]].map(([k, key]) => (
+            {[["today", "fltToday"], ["yesterday", "fltYesterday"], ["week", "fltWeek"], ["7", "flt7"], ["30", "flt30"]].map(([k, key]) => (
               <button key={k} type="button" aria-pressed={value.added === k} onClick={() => onChange({ ...value, added: value.added === k ? "" : k })} className={pill(value.added === k, "emerald")}>{t(key)}</button>
             ))}
             <select value={value.added.startsWith("m:") ? value.added : ""} onChange={(e) => onChange({ ...value, added: e.target.value })} className={`rounded-full border px-3 py-1.5 text-xs font-medium outline-none ${value.added.startsWith("m:") ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white text-slate-600"}`}>

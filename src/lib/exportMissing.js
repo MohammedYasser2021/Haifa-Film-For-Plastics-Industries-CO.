@@ -1,5 +1,5 @@
 import { num, itemSqm, optText, logoBase, logoBrand, localISO, deliveryCode, isAdhesive, totals } from "./utils";
-import { invoiceOf } from "./missing";
+import { invoiceOf, colorLogo } from "./missing";
 
 // The Excel file that goes with the WhatsApp message: one line per DELIVERY, what is already known in grey,
 // what is MISSING in yellow (with a drop-down where the answer is a choice), so the person only fills the yellow cells and sends the file back.
@@ -11,11 +11,14 @@ const thin = { style: "thin", color: { argb: "FFBFBFBF" } };
 const border = { top: thin, left: thin, bottom: thin, right: thin };
 
 const need = (e, f) => e.missing.some((m) => m.field === f);
-const list = (a) => ({ type: "list", allowBlank: true, formulae: [`"${a.join(",")}"`], showErrorMessage: true });
+const list = (a) => ({ type: "list", allowBlank: true, formulae: [`"${a.join(",")}"`], showErrorMessage: false });   // the drop-down helps, but typing in English is accepted too
 
-const FU_COLS = [["ID", 11], ["发货单号", 12], ["发货日期 (Delivery date)", 16], ["客户", 22], ["订单号", 24], ["卷数", 8], ["总平方米 (Total SQM) / 净重kg", 16], ["颜色", 11], ["有印刷/无印刷", 14], ["印刷品牌名", 20], ["粘度", 11], ["厚度 (微米)", 12]];
-const PRICE_COLS = [["ID", 11], ["Delivery", 12], ["Delivery date", 16], ["Customer", 22], ["Order No.", 24], ["Rolls", 8], ["Total SQM / Net kg", 14], ["Unit price", 18], ["Currency", 11]];
+const FU_COLS = [["ID", 11], ["发货单号", 12], ["发货日期 (Delivery date)", 16], ["客户", 22], ["订单号", 24], ["卷数", 8], ["总平方米 (Total SQM) / 净重kg", 16], ["颜色", 11], ["有印刷/无印刷", 14], ["印刷品牌名", 20], ["粘度", 11], ["厚度 (C)", 12]];
+const PRICE_COLS = [["ID", 11], ["Delivery", 12], ["Delivery date", 16], ["Customer", 22], ["Order No.", 24], ["Rolls", 8], ["Thickness", 12], ["Color", 14], ["Logo", 20], ["Total SQM / Net kg", 14], ["Unit price", 18], ["Currency", 11]];
 const CURRENCIES = ["EGP", "USD", "CNY", "EUR", "GBP", "SAR", "AED"];
+
+// thickness in C:  35 mic = 3.5C,  70 mic = 7C
+const inC = (i) => (num(i.thickness) > 0 ? `${Math.round(num(i.thickness) * 10) / 100}C` : "");
 
 // the known value of a field over all the rows of a delivery (one value, or "a / b" when the rows differ)
 const known = (d, get) => [...new Set(d.items.map(get).filter((v) => v !== "" && v != null))].join(" / ");
@@ -39,17 +42,17 @@ export async function buildMissingWorkbook(entries, who) {
     const base = [deliveryCode(d), inv, d.date ? new Date(`${d.date}T00:00:00Z`) : "", d.buyer || "", d.orderNo || "", rolls, sqm];   // the delivery date is a real Excel date
     let vals, yellow, lists = {};
     if (price) {
-      vals = [...base, known(d, (i) => (num(i.price) > 0 ? num(i.price) : "")), ""];
-      yellow = { 8: true, 9: true };
-      lists = { 9: list(CURRENCIES) };
+      vals = [...base.slice(0, 6), known(d, inC), colorLogo(d).color, colorLogo(d).logo, base[6], known(d, (i) => (num(i.price) > 0 ? num(i.price) : "")), ""];
+      yellow = { 11: true, 12: true };
+      lists = { 12: list(CURRENCIES) };
     } else {
       const m = (f) => need(e, f);
       vals = [...base,
         m("color") ? "" : known(d, (i) => optText(i.color, "zh")),
         m("logo") ? "" : known(d, (i) => optText(logoBase(i.logo), "zh")),
-        m("brand") || m("logo") ? "" : known(d, (i) => logoBrand(i.logo)),
+        m("brand") || m("logo") ? "" : known(d, (i) => logoBrand(i.logo)),   // empty for No Logo
         m("viscosity") ? "" : known(d, (i) => optText(i.viscosity, "zh")),
-        m("thickness") ? "" : known(d, (i) => num(i.thickness) || "")];
+        m("thickness") ? "" : known(d, inC)];
       yellow = { 5: m("order"), 8: m("color"), 9: m("logo"), 10: m("brand") || m("logo"), 11: m("viscosity"), 12: m("thickness") };
       lists = { 8: list(["透明", "乳白", "黑白", "蓝"]), 9: list(["有印刷", "无印刷"]), 11: list(["低粘", "中粘", "高粘", "超高粘", "特高粘"]) };
     }
@@ -62,6 +65,8 @@ export async function buildMissingWorkbook(entries, who) {
       else if (col !== 1) c.font = { color: { argb: "FF595959" } };
     });
   }
+  // the brand column is only shown when some delivery really needs a brand answer
+  if (!price) ws.getColumn(10).hidden = !entries.some((e) => need(e, "brand") || need(e, "logo"));
   return wb;
 }
 

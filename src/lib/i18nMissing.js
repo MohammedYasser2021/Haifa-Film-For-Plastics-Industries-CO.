@@ -1,7 +1,7 @@
 // Texts of the "Missing info" page (what the handwritten note did not say) and of the requests to the factory.
 export const missingTexts = {
   en: {
-    fltMissing: "Missing info", fltAny: "Any", fltFu: "Mr. Fu", fltPrice: "Siham", fltAdded: "Added", fltToday: "Today", flt7: "Last 7 days", flt30: "Last 30 days", fltMonth: "Month…", missBadgeFu: "Mr. Fu", missBadgePrice: "Siham",
+    fltMissing: "Missing info", fltAny: "Any", fltFu: "Mr. Fu", fltPrice: "Siham", fltAdded: "Added", fltToday: "Today", fltYesterday: "Yesterday", fltWeek: "This week (since Saturday)", flt7: "Last 7 days", flt30: "Last 30 days", fltMonth: "Month…", missBadgeFu: "Mr. Fu", missBadgePrice: "Siham",
     miss_price: "Unit price", missExcel: "Excel file to fill", missExcelHint: "To send the Excel file: download it, then attach it in the WhatsApp chat (the paperclip). The yellow cells are what is missing.", missWhoFu: "Mr. Fu · note details", missWhoPrice: "Siham · unit price",
     navMissing: "Missing info", missingSub: "See what each delivery note is missing and ask the factory (Mr. Fu) in one message.",
     missTabAsk: "To ask", missTabReq: "Requests", missPeriod: "Show", missAddedToday: "Added today", missAddedYesterday: "Added yesterday", missAddedWeek: "Added this week (since Saturday)", idLabel: "ID", editDelivery: "Edit", missAdded7: "Added in the last 7 days", missLast30: "Delivery date: last 30 days", missLast90: "Delivery date: last 90 days", missAll: "All dates",
@@ -21,7 +21,7 @@ export const missingTexts = {
     reqBrandPh: "Brand name exactly as written", reqOrderPh: "e.g. HFXXX20261201", reqAnswerOf: "Answer", reqRefresh: "Refresh", reqShowDone: "Show finished",
   },
   zh: {
-    fltMissing: "缺少信息", fltAny: "全部", fltFu: "Fu 先生", fltPrice: "Siham", fltAdded: "添加时间", fltToday: "今天", flt7: "最近 7 天", flt30: "最近 30 天", fltMonth: "选择月份…", missBadgeFu: "Fu 先生", missBadgePrice: "Siham",
+    fltMissing: "缺少信息", fltAny: "全部", fltFu: "Fu 先生", fltPrice: "Siham", fltAdded: "添加时间", fltToday: "今天", fltYesterday: "昨天", fltWeek: "本周（周六起）", flt7: "最近 7 天", flt30: "最近 30 天", fltMonth: "选择月份…", missBadgeFu: "Fu 先生", missBadgePrice: "Siham",
     miss_price: "单价", missExcel: "下载待填 Excel", missExcelHint: "发送 Excel：先下载，再在 WhatsApp 聊天里用回形针附上。黄色格子就是缺少的信息。", missWhoFu: "Fu 先生 · 单据信息", missWhoPrice: "Siham · 单价",
     navMissing: "缺少信息", missingSub: "查看每张发货单缺少什么，并一次性向工厂（Fu 先生）询问。",
     missTabAsk: "待询问", missTabReq: "询问记录", missPeriod: "显示", missAddedToday: "今天添加的", missAddedYesterday: "昨天添加的", missAddedWeek: "本周添加的（周六起）", idLabel: "ID", editDelivery: "编辑", missAdded7: "最近 7 天添加的", missLast30: "发货日期：最近 30 天", missLast90: "发货日期：最近 90 天", missAll: "全部日期",

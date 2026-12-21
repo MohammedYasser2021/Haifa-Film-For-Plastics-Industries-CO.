@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import MissingSender from "./MissingSender";
+import MissingImport from "./MissingImport";
 import RequestsList, { useRequests } from "./RequestsList";
 import { missingOfDelivery, missingPrice, invoiceOf } from "../lib/missing";
 import { localISO, weekStartISO } from "../lib/utils";
@@ -42,6 +43,7 @@ export default function MissingPage({ list, label, role, onChanged, onEdit }) {
             </select></label>
         )}
       </div>
+      {tab === "ask" && manage && <MissingImport list={list} label={label} onChanged={onChanged} />}
       {tab === "ask" && (entries.length
         ? <MissingSender key={who} who={who} entries={entries} onEdit={manage ? onEdit : undefined} />
         : <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">{t("missNone")}</p>)}
