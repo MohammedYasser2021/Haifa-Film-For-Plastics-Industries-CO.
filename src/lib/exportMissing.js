@@ -1,4 +1,4 @@
-import { num, itemSqm, optText, logoBase, logoBrand, localISO } from "./utils";
+import { num, itemSqm, optText, logoBase, logoBrand, localISO, deliveryCode, isAdhesive, totals } from "./utils";
 import { invoiceOf } from "./missing";
 
 // The Excel file that goes with the WhatsApp message: one line per DELIVERY, what is already known in grey,
@@ -13,8 +13,8 @@ const border = { top: thin, left: thin, bottom: thin, right: thin };
 const need = (e, f) => e.missing.some((m) => m.field === f);
 const list = (a) => ({ type: "list", allowBlank: true, formulae: [`"${a.join(",")}"`], showErrorMessage: true });
 
-const FU_COLS = [["发货单号", 12], ["日期", 12], ["客户", 22], ["订单号", 24], ["卷数", 8], ["总平方米 (Total SQM)", 14], ["颜色", 11], ["有印刷/无印刷", 14], ["印刷品牌名", 20], ["粘度", 11], ["厚度 (微米)", 12]];
-const PRICE_COLS = [["Delivery", 12], ["Date", 12], ["Customer", 22], ["Order No.", 24], ["Rolls", 8], ["Total SQM", 12], ["Unit price", 18], ["Currency", 11]];
+const FU_COLS = [["ID", 11], ["发货单号", 12], ["发货日期 (Delivery date)", 16], ["客户", 22], ["订单号", 24], ["卷数", 8], ["总平方米 (Total SQM) / 净重kg", 16], ["颜色", 11], ["有印刷/无印刷", 14], ["印刷品牌名", 20], ["粘度", 11], ["厚度 (微米)", 12]];
+const PRICE_COLS = [["ID", 11], ["Delivery", 12], ["Delivery date", 16], ["Customer", 22], ["Order No.", 24], ["Rolls", 8], ["Total SQM / Net kg", 14], ["Unit price", 18], ["Currency", 11]];
 const CURRENCIES = ["EGP", "USD", "CNY", "EUR", "GBP", "SAR", "AED"];
 
 // the known value of a field over all the rows of a delivery (one value, or "a / b" when the rows differ)
@@ -35,13 +35,13 @@ export async function buildMissingWorkbook(entries, who) {
   for (const e of entries) {
     const d = e.delivery, inv = e.invoice || invoiceOf(d);
     const rolls = d.items.reduce((s, i) => s + num(i.qty), 0) || "";
-    const sqm = Math.round(d.items.reduce((s, i) => s + itemSqm(i), 0));
-    const base = [inv, d.date || "", d.buyer || "", d.orderNo || "", rolls, sqm];
+    const sqm = isAdhesive(d) ? `${Math.round(totals(d).nw * 10) / 10} kg` : Math.round(d.items.reduce((s, i) => s + itemSqm(i), 0));   // Adhesive Film is measured (and priced) in net kg
+    const base = [deliveryCode(d), inv, d.date ? new Date(`${d.date}T00:00:00Z`) : "", d.buyer || "", d.orderNo || "", rolls, sqm];   // the delivery date is a real Excel date
     let vals, yellow, lists = {};
     if (price) {
       vals = [...base, known(d, (i) => (num(i.price) > 0 ? num(i.price) : "")), ""];
-      yellow = { 7: true, 8: true };
-      lists = { 8: list(CURRENCIES) };
+      yellow = { 8: true, 9: true };
+      lists = { 9: list(CURRENCIES) };
     } else {
       const m = (f) => need(e, f);
       vals = [...base,
@@ -50,14 +50,16 @@ export async function buildMissingWorkbook(entries, who) {
         m("brand") || m("logo") ? "" : known(d, (i) => logoBrand(i.logo)),
         m("viscosity") ? "" : known(d, (i) => optText(i.viscosity, "zh")),
         m("thickness") ? "" : known(d, (i) => num(i.thickness) || "")];
-      yellow = { 4: m("order"), 7: m("color"), 8: m("logo"), 9: m("brand") || m("logo"), 10: m("viscosity"), 11: m("thickness") };
-      lists = { 7: list(["透明", "乳白", "黑白", "蓝"]), 8: list(["有印刷", "无印刷"]), 10: list(["低粘", "中粘", "高粘", "超高粘", "特高粘"]) };
+      yellow = { 5: m("order"), 8: m("color"), 9: m("logo"), 10: m("brand") || m("logo"), 11: m("viscosity"), 12: m("thickness") };
+      lists = { 8: list(["透明", "乳白", "黑白", "蓝"]), 9: list(["有印刷", "无印刷"]), 11: list(["低粘", "中粘", "高粘", "超高粘", "特高粘"]) };
     }
     const row = ws.addRow(vals);
     row.eachCell({ includeEmpty: true }, (c, col) => {
-      c.border = border; c.alignment = { vertical: "middle", horizontal: col >= 5 ? "center" : "left" };
+      c.border = border; c.alignment = { vertical: "middle", horizontal: col >= 6 || col === 3 ? "center" : "left" };
+      if (col === 3) c.numFmt = "yyyy-mm-dd";
+      if (col === 1) c.font = { bold: true, name: "Consolas", color: { argb: "FF1F4E79" } };
       if (yellow[col]) { c.fill = YELLOW; c.font = { bold: true }; if (lists[col]) c.dataValidation = lists[col]; }
-      else c.font = { color: { argb: "FF595959" } };
+      else if (col !== 1) c.font = { color: { argb: "FF595959" } };
     });
   }
   return wb;

@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
-import { MessageCircle, Copy, AlertTriangle, FileSpreadsheet } from "lucide-react";
+import { MessageCircle, Copy, AlertTriangle, FileSpreadsheet, Pencil } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { buildMessages, buildPriceMessages, waLink, rowsText, invoiceOf, getPhone, setPhone as savePhone, RECIPIENTS, PRICE_ALSO } from "../lib/missing";
 import { downloadMissingExcel } from "../lib/exportMissing";
-import { dateText } from "../lib/utils";
+import { dateText, deliveryCode } from "../lib/utils";
 
 const fill = (s, ...a) => a.reduce((x, v, i) => x.replaceAll(`{${i}}`, String(v)), s);
 export const MissChips = ({ entry, t }) => (
@@ -19,7 +19,7 @@ export const MissChips = ({ entry, t }) => (
 // entries: [{ key, delivery, missing, invoice?, saved, asked? }]
 // Lists what every delivery note is missing and sends ONE message on WhatsApp (link with the text ready) or copies it.
 // Unit prices (who = "price") go to Ms. Siham AND to Bessie.
-export default function MissingSender({ entries, title, hint, who = "fu" }) {
+export default function MissingSender({ entries, title, hint, who = "fu", onEdit }) {
   const { t, lang } = useI18n();
   const { success, error } = useFeedback();
   const [pick, setPick] = useState({});                 // key -> true / false ; untouched = on, unless it was already asked
@@ -56,6 +56,7 @@ export default function MissingSender({ entries, title, hint, who = "fu" }) {
             <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-sky-600" checked={isOn(e)} onChange={() => setPick((p) => ({ ...p, [e.key]: !isOn(e) }))} />
             <div className="min-w-0 flex-1">
               <p className="text-sm text-slate-800">
+                <span className="me-1.5 rounded-md bg-sky-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-sky-700" title={t("idLabel")}>{deliveryCode(e.delivery)}</span>
                 <b>{(e.invoice || invoiceOf(e.delivery)) ? `#${e.invoice || invoiceOf(e.delivery)}` : "—"}</b>
                 <span className="text-slate-500"> · {e.delivery.date ? dateText(e.delivery.date, lang) : "—"} · {e.delivery.buyer || "—"}</span>
                 {e.delivery.orderNo && <span className="font-mono text-xs text-slate-400"> · {e.delivery.orderNo}</span>}
@@ -63,6 +64,7 @@ export default function MissingSender({ entries, title, hint, who = "fu" }) {
               </p>
               <MissChips entry={e} t={t} />
             </div>
+            {onEdit && e.raw && <button type="button" onClick={() => onEdit(e.raw)} className="flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800"><Pencil size={14} />{t("editDelivery")}</button>}
           </li>
         ))}
       </ul>

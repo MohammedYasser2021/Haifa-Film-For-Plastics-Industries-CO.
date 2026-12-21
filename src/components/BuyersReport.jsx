@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import DragScroll from "./DragScroll";
 import { ArrowLeft, Download } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { fmt, money, totals } from "../lib/utils";
@@ -30,7 +31,7 @@ export default function BuyersReport({ list, cur, label }) {
           <h3 className="text-lg font-semibold text-slate-900">{buyer.name}</h3>{Year}
           <button onClick={doExport} className="ml-auto flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"><Download size={16} />{t("exportReport")}</button>
         </div>
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <DragScroll axis="x" className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["date", "orderNo", "qty", "sqm", "total"].map((k) => <th key={k} className={th}>{t(k)}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">
@@ -40,7 +41,7 @@ export default function BuyersReport({ list, cur, label }) {
             </tbody>
             <tfoot className="bg-slate-100 font-bold"><tr><td className="px-4 py-3" colSpan={2}>{t("total")}</td><td className="px-4 py-3">{fmt(buyer.qty)}</td><td className="px-4 py-3">{fmt(buyer.sqm)}</td><td className="whitespace-nowrap px-4 py-3">{money(buyer.amount)} {cur}</td></tr></tfoot>
           </table>
-        </div>
+        </DragScroll>
         <p className="text-xs text-slate-400">{t("currencyNote")}</p>
       </div>
     );
@@ -58,7 +59,7 @@ export default function BuyersReport({ list, cur, label }) {
       <div className="flex flex-wrap items-center gap-3">{Year}
         <button onClick={doExport} className="ml-auto flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"><Download size={16} />{t("exportReport")}</button>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
+      <DragScroll axis="x" className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["buyer", "nDeliveries", "qty", "sqm", "total", "lastDelivery"].map((k) => <th key={k} className={th}>{t(k)}{k === "total" ? ` (${cur})` : ""}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">
@@ -70,7 +71,7 @@ export default function BuyersReport({ list, cur, label }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </DragScroll>
       <p className="text-xs text-slate-400">{t("currencyNote")}</p>
     </div>
   );

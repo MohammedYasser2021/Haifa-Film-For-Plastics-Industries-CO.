@@ -351,3 +351,8 @@ html.dark .bg-amber-400.text-slate-900, html.dark .bg-amber-400 .text-slate-900 
 html.dark .text-violet-700{color:#c4b5fd}
 html.dark .ring-violet-300{--tw-ring-color:rgba(167,139,250,.5)}
 html.dark .border-violet-300{border-color:rgba(167,139,250,.5)}
+
+/* DragScroll: grab the sheet / table with the mouse and pull it sideways */
+.drag-scroll { cursor: grab; }
+.drag-scroll.is-dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.drag-scroll.is-dragging * { pointer-events: none; }

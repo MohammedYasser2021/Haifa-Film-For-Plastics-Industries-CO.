@@ -3,7 +3,7 @@ import { Plus, Trash2, X, Upload } from "lucide-react";
 import { useAuth } from "./lib/auth";
 import { useI18n } from "./lib/i18n";
 import { fetchDeliveries, fetchCustomers, saveDelivery, deleteDelivery, deleteDeliveries } from "./lib/api";
-import { emptyDelivery, sortList, duplicateDelivery } from "./lib/utils";
+import { emptyDelivery, sortList, duplicateDelivery, deliveryCode } from "./lib/utils";
 import { exportExcel } from "./lib/exportExcel";
 import { exportPdf } from "./lib/exportPdf";
 import { useFeedback } from "./components/Feedback";
@@ -15,6 +15,7 @@ import Pager from "./components/Pager";
 import CustomerExport from "./components/CustomerExport";
 import Stats from "./components/Stats";
 import DeliveryTable from "./components/DeliveryTable";
+import DragScroll from "./components/DragScroll";
 import DeliveryForm from "./components/DeliveryForm";
 import DeliverySheet, { SHEET_WIDTH } from "./components/DeliverySheet";
 import FitSheet from "./components/FitSheet";
@@ -169,7 +170,7 @@ export default function App() {
             style={{ marginBottom: "env(safe-area-inset-bottom)" }}><Plus size={26} /></button>
         </>
       )}
-      {!loading && current === "missing" && <MissingPage list={list} label={label} role={role} onChanged={reload} />}
+      {!loading && current === "missing" && <MissingPage list={list} label={label} role={role} onChanged={reload} onEdit={(d) => setModal({ type: "form", delivery: d })} />}
       {!loading && current === "reports" && <Reports list={list} label={label} customers={customers} />}
       {!loading && current === "customers" && <div className={card}><CustomersManager customers={customers} list={list} canDelete={canDelete} onChanged={reload} /></div>}
       {current === "production" && <ProductionPage role={role} customers={customers} onCustomersChanged={reload} />}
@@ -180,7 +181,7 @@ export default function App() {
       {current === "backup" && <BackupPage list={list} customers={customers} />}
 
       {modal?.type === "form" && (
-        <Modal size="max-w-4xl" title={isNew ? t("newDelivery") : t("editTitle")} subtitle={modal.delivery.orderNo} onClose={close}>
+        <Modal size="max-w-4xl" title={isNew ? t("newDelivery") : t("editTitle")} subtitle={[deliveryCode(modal.delivery), modal.delivery.orderNo].filter(Boolean).join(" · ")} onClose={close}>
           <DeliveryForm initial={modal.delivery} onSave={save} onCancel={close} customers={customers} />
         </Modal>
       )}
@@ -192,10 +193,10 @@ export default function App() {
         </Modal>
       )}
       {modal?.type === "view" && (
-        <Modal size="max-w-6xl" title={t("details")} subtitle={modal.delivery.orderNo} onClose={close}>
-          <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-3 sm:p-6">
+        <Modal size="max-w-6xl" title={t("details")} subtitle={[deliveryCode(modal.delivery), modal.delivery.orderNo].filter(Boolean).join(" · ")} onClose={close}>
+          <DragScroll className="min-h-0 flex-1 overflow-auto bg-slate-50 p-3 sm:p-6">
             <FitSheet width={SHEET_WIDTH}><DeliverySheet delivery={modal.delivery} lang={lang} buyer={label(modal.delivery)} /></FitSheet>
-          </div>
+          </DragScroll>
           <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3 sm:px-6">
             <button onClick={() => doExcel(modal.delivery)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{t("excel")}</button>
             <button onClick={() => doPdf(modal.delivery)} className="rounded-xl bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">{t("pdf")}</button>

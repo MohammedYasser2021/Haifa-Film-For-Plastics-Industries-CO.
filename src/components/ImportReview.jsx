@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import DragScroll from "./DragScroll";
 import { CheckCircle2, Pencil } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
@@ -72,7 +73,7 @@ export default function ImportReview({ built, customers, onSaved }) {
 
       {missEntries.length > 0 && <div className="border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4"><MissingSender entries={missEntries} title={`${t("missImportTitle")} (${missEntries.length})`} hint={t("missImportHint")} /></div>}
 
-      <div className="overflow-x-auto">
+      <DragScroll axis="x" className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead><tr>
             <th className={th}><input type="checkbox" checked={allOn} onChange={() => setChosen(allOn ? new Set() : new Set(pick.map((r) => r.id)))} /></th>
@@ -102,7 +103,7 @@ export default function ImportReview({ built, customers, onSaved }) {
             })}
           </tbody>
         </table>
-      </div>
+      </DragScroll>
 
       {editing && (
         <Modal size="max-w-4xl" title={t("editTitle")} subtitle={`${editing.delivery.date} · ${editing.delivery.orderNo || ""}`} onClose={() => setEditing(null)}>

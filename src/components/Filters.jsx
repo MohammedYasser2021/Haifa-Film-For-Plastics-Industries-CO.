@@ -3,7 +3,7 @@ import { Search, X, SlidersHorizontal } from "lucide-react";
 import PeriodBar from "./PeriodBar";
 import SearchSelect from "./SearchSelect";
 import { useI18n } from "../lib/i18n";
-import { COLORS, CURRENCIES, LOGOS, VISCOSITIES, num, logoBase, localISO } from "../lib/utils";
+import { COLORS, CURRENCIES, LOGOS, VISCOSITIES, num, logoBase, localISO, deliveryCode } from "../lib/utils";
 import { missingOfDelivery, missingPrice } from "../lib/missing";
 
 export const emptyFilters = { q: "", customer: "", year: "", month: "", from: "", to: "", currency: "", color: "", thick: "", width: "", length: "", visc: "", logo: "", miss: "", added: "" };   // miss: "" | any | fu | price      added: "" | today | 7 | 30 | m:YYYY-MM  (the day the delivery was SAVED in the system)
@@ -25,7 +25,7 @@ export function applyFilters(list, f, customers = []) {
   const names = (d) => { const c = byId.get(d.customerId); return c ? `${c.nameEn} ${c.nameZh} ${c.code}`.toLowerCase() : ""; };
   return list.filter((d) =>
     addedMatch(d, f.added) && missMatch(d, f.miss) &&
-    (!q || d.buyer.toLowerCase().includes(q) || d.orderNo.toLowerCase().includes(q) || names(d).includes(q)) &&
+    (!q || d.buyer.toLowerCase().includes(q) || d.orderNo.toLowerCase().includes(q) || deliveryCode(d).toLowerCase().includes(q.replace(/^#/, "")) || names(d).includes(q)) &&
     (!f.customer || (f.customer.startsWith("b:") ? !d.customerId && d.buyer.trim().toLowerCase() === f.customer.slice(2) : d.customerId === f.customer)) &&
     (!f.year || d.date.slice(0, 4) === f.year) && (!f.month || +d.date.slice(5, 7) === +f.month) &&
     (!f.from || d.date >= f.from) && (!f.to || d.date <= f.to) &&

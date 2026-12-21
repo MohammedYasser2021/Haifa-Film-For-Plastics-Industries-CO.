@@ -89,6 +89,10 @@ export const fmt = (v) => Number(v).toLocaleString("en-US", { maximumFractionDig
 // today in the LOCAL time zone (toISOString() is UTC: in Egypt, between 00:00 and 02:00/03:00 it still gives YESTERDAY)
 export const localISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const today = () => localISO();
+// our working week runs Saturday -> Thursday: the ISO date of the Saturday that started the current week (on a Saturday: today)
+export const weekStartISO = (d = new Date()) => localISO(new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 1) % 7)));
+// short readable ID of a delivery (the first 8 characters of its unique id): shown in the lists, the forms and the Missing-info Excel files
+export const deliveryCode = (d) => String(d?.id ?? "").replace(/-/g, "").slice(0, 8).toUpperCase();
 // a real calendar date written YYYY-MM-DD (rejects 2026-02-30, 2026-13-01 ...)
 export const isRealDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]; };
 

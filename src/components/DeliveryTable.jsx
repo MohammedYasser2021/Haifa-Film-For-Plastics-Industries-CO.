@@ -1,7 +1,8 @@
 import React from "react";
 import { AlertTriangle, Eye, Pencil, Trash2, Copy, FileSpreadsheet, FileText, Inbox, ChevronUp, ChevronDown } from "lucide-react";
 import { useI18n } from "../lib/i18n";
-import { totals, plain, money, isOther, otherLabel } from "../lib/utils";
+import { totals, plain, money, isOther, otherLabel, deliveryCode } from "../lib/utils";
+import DragScroll from "./DragScroll";
 import { missingOfDelivery, missingPrice } from "../lib/missing";
 
 // amber sign next to a delivery that still lacks information (hover / long-press shows what)
@@ -21,7 +22,7 @@ function MissBadge({ d, t }) {
 const measureText = (d, T) => `${plain(T.other)} ${otherLabel(d)}`.trim();
 
 const Btn = ({ title, onClick, cls, size = "p-2", children }) => (
-  <button title={title} aria-label={title} onClick={onClick} className={`rounded-lg transition ${size} ${cls}`}>{children}</button>
+  <button title={title} aria-label={title} onClick={onClick} className={`shrink-0 rounded-lg transition ${size} ${cls}`}>{children}</button>
 );
 
 function Actions({ d, t, p, mobile }) {
@@ -49,7 +50,7 @@ export default function DeliveryTable(props) {
   const Head = ({ k, label: text }) => {
     const active = sort.key === k;
     return (
-      <th className="px-5 py-3 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <th className="px-3 py-3 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">
         <button onClick={() => onSort({ key: k, dir: active && sort.dir === "asc" ? "desc" : "asc" })} className={`flex items-center gap-1 uppercase hover:text-slate-900 ${active ? "text-sky-700" : ""}`}>
           {text}{active ? (sort.dir === "asc" ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronDown size={14} className="opacity-20" />}
         </button>
@@ -60,14 +61,14 @@ export default function DeliveryTable(props) {
   return (
     <>
       {/* tablet / desktop */}
-      <div className="hidden overflow-x-auto md:block">
+      <DragScroll axis="x" className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead className="bg-slate-50/80">
             <tr>
               {selectable && <th className="w-10 px-3 py-3"><input type="checkbox" className="h-4 w-4 cursor-pointer accent-sky-600" checked={allOnPage} onChange={() => onTogglePage(list.map((d) => d.id), !allOnPage)} title={t("selectAllPage")} aria-label={t("selectAllPage")} /></th>}
-              <Head k="buyer" label={t("buyer")} /><Head k="orderNo" label={t("orderNo")} /><Head k="date" label={t("date")} />
+              <th className="px-3 py-3 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">{t("idLabel")}</th><Head k="buyer" label={t("buyer")} /><Head k="orderNo" label={t("orderNo")} /><Head k="date" label={t("date")} />
               <Head k="qty" label={t("qty")} /><Head k="sqm" label={t("sqm")} /><Head k="total" label={t("total")} />
-              <th className="px-5 py-3 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">{t("actions")}</th>
+              <th className="px-3 py-3 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">{t("actions")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -76,19 +77,20 @@ export default function DeliveryTable(props) {
               return (
                 <tr key={d.id} className={`transition hover:bg-slate-50/70 ${selectable && selected.has(d.id) ? "bg-sky-50/60" : ""}`}>
                   {selectable && <td className="w-10 px-3 py-4"><Box d={d} /></td>}
-                  <td className="px-5 py-4 font-medium text-slate-900">{label(d)}<MissBadge d={d} t={t} /></td>
-                  <td className="px-5 py-4">{d.orderNo ? <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{d.orderNo}</span> : <span className="text-slate-300">—</span>}</td>
-                  <td className="px-5 py-4 text-slate-600">{d.date}</td>
-                  <td className="px-5 py-4 text-slate-700">{plain(T.qty)}</td>
-                  <td className="px-5 py-4 text-slate-700">{isOther(d) ? measureText(d, T) : plain(T.sqm)}</td>
-                  <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-900">{money(T.total)} {d.currency}</td>
-                  <td className="whitespace-nowrap px-3 py-2"><Actions d={d} t={t} p={props} /></td>
+                  <td className="px-3 py-4"><span className="rounded-md bg-sky-50 px-2 py-1 font-mono text-xs font-semibold text-sky-700" title={t("idLabel")}>{deliveryCode(d)}</span></td>
+                  <td className="px-3 py-4 font-medium text-slate-900">{label(d)}<MissBadge d={d} t={t} /></td>
+                  <td className="px-3 py-4">{d.orderNo ? <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{d.orderNo}</span> : <span className="text-slate-300">—</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-4 text-slate-600">{d.date}</td>
+                  <td className="px-3 py-4 text-slate-700">{plain(T.qty)}</td>
+                  <td className="px-3 py-4 text-slate-700">{isOther(d) ? measureText(d, T) : plain(T.sqm)}</td>
+                  <td className="whitespace-nowrap px-3 py-4 font-semibold text-slate-900">{money(T.total)} {d.currency}</td>
+                  <td className="px-1 py-2"><div className="flex w-max items-center"><Actions d={d} t={t} p={props} /></div></td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-      </div>
+      </DragScroll>
 
       {/* phones: tap a card to open it */}
       <div className="divide-y divide-slate-100 md:hidden">
@@ -100,7 +102,7 @@ export default function DeliveryTable(props) {
                 {selectable && <div className="pt-1" onClick={(e) => e.stopPropagation()}><Box d={d} /></div>}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-base font-semibold text-slate-900">{label(d)}</p>
-                  <p className="mt-0.5 font-mono text-xs text-slate-500">{d.orderNo || "—"}</p>
+                  <p className="mt-0.5 font-mono text-xs text-slate-500"><span className="font-semibold text-sky-700">{deliveryCode(d)}</span> · {d.orderNo || "—"}</p>
                   <MissBadge d={d} t={t} />
                 </div>
                 <div className="shrink-0 text-end">

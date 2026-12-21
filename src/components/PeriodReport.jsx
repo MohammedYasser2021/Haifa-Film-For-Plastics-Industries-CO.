@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import DragScroll from "./DragScroll";
 import { TrendingUp, TrendingDown, Download } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { fmt, money } from "../lib/utils";
@@ -47,7 +48,7 @@ export default function PeriodReport({ list, cur }) {
 
       <div className="rounded-xl border border-slate-200 p-3"><BarChart data={rows.map((r) => ({ label: label(r), value: r[metric] }))} fmt={metricFmt} /></div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
+      <DragScroll axis="x" className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>{["period", "nDeliveries", "qty", "sqm", "total", "change"].map((k) => <th key={k} className="px-4 py-3 text-start font-semibold">{t(k)}{k === "total" ? ` (${cur})` : ""}</th>)}</tr>
@@ -69,7 +70,7 @@ export default function PeriodReport({ list, cur }) {
             <tr><td className="px-4 py-3">{t("total")}</td><td className="px-4 py-3">{tot.count}</td><td className="px-4 py-3">{fmt(tot.qty)}</td><td className="px-4 py-3">{fmt(tot.sqm)}</td><td className="whitespace-nowrap px-4 py-3">{money(tot.amount)}</td><td /></tr>
           </tfoot>
         </table>
-      </div>
+      </DragScroll>
       <p className="text-xs text-slate-400">{t("currencyNote")}</p>
     </div>
   );

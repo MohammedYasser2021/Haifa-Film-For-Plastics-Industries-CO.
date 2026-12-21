@@ -3,10 +3,10 @@ import { useI18n } from "../lib/i18n";
 import MissingSender from "./MissingSender";
 import RequestsList, { useRequests } from "./RequestsList";
 import { missingOfDelivery, missingPrice, invoiceOf } from "../lib/missing";
-import { localISO } from "../lib/utils";
+import { localISO, weekStartISO } from "../lib/utils";
 
 // Page "Missing info": the saved deliveries that lack something (order no., colour, logo, brand, viscosity, thickness) + the requests sent to the factory.
-export default function MissingPage({ list, label, role, onChanged }) {
+export default function MissingPage({ list, label, role, onChanged, onEdit }) {
   const { t } = useI18n();
   const [tab, setTab] = useState("ask");
   const [days, setDays] = useState("a1");
@@ -18,9 +18,10 @@ export default function MissingPage({ list, label, role, onChanged }) {
   const entries = useMemo(() => {
     const day = (n) => localISO(new Date(Date.now() - n * 86400000));
     const added = (d) => (d.createdAt ? localISO(new Date(d.createdAt)) : "");           // the day the delivery was SAVED in the system
-    const keep = (d) => (days === "all" ? true : days === "a1" ? added(d) >= day(0) : days === "a7" ? added(d) >= day(6) : d.date >= day(Number(days)));
+    // "added" = the day the delivery was SAVED. Our week runs Saturday -> Thursday: "this week" = since the last Saturday (on a Saturday: only what was added today so far)
+    const keep = (d) => (days === "all" ? true : days === "a1" ? added(d) >= day(0) : days === "ay" ? added(d) === day(1) : days === "aw" ? added(d) >= weekStartISO() : days === "a7" ? added(d) >= day(6) : d.date >= day(Number(days)));
     return list.filter(keep)
-      .map((d) => ({ key: d.id, delivery: { ...d, buyer: label(d) }, missing: who === "price" ? missingPrice(d) : missingOfDelivery(d), invoice: invoiceOf(d), saved: true, asked: who === "fu" && askedIds.has(d.id) }))
+      .map((d) => ({ key: d.id, delivery: { ...d, buyer: label(d) }, raw: d, missing: who === "price" ? missingPrice(d) : missingOfDelivery(d), invoice: invoiceOf(d), saved: true, asked: who === "fu" && askedIds.has(d.id) }))
       .filter((e) => e.missing.length);
   }, [list, days, askedIds, label, who]);
 
@@ -37,12 +38,12 @@ export default function MissingPage({ list, label, role, onChanged }) {
         {tab === "ask" && (
           <label className="ms-auto flex items-center gap-2 text-sm text-slate-500">{t("missPeriod")}
             <select value={days} onChange={(e) => setDays(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
-              <option value="a1">{t("missAddedToday")}</option><option value="a7">{t("missAdded7")}</option><option value="30">{t("missLast30")}</option><option value="90">{t("missLast90")}</option><option value="all">{t("missAll")}</option>
+              <option value="a1">{t("missAddedToday")}</option><option value="ay">{t("missAddedYesterday")}</option><option value="aw">{t("missAddedWeek")}</option><option value="a7">{t("missAdded7")}</option><option value="30">{t("missLast30")}</option><option value="90">{t("missLast90")}</option><option value="all">{t("missAll")}</option>
             </select></label>
         )}
       </div>
       {tab === "ask" && (entries.length
-        ? <MissingSender key={who} who={who} entries={entries} />
+        ? <MissingSender key={who} who={who} entries={entries} onEdit={manage ? onEdit : undefined} />
         : <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">{t("missNone")}</p>)}
       {tab === "req" && <RequestsList {...q} requests={q.rows} list={list} canManage={manage} canDelete={["owner", "admin"].includes(role)} onApplied={onChanged} />}
     </div>
