@@ -1,3 +1,5 @@
+import { fetchCustomers } from "./api";
+import { unify } from "./aliases";
 import { supabase } from "./supabase";
 import { today as todayLocal } from "./utils";
 
@@ -10,7 +12,7 @@ const toRow = (p) => ({ id: p.id, customer_id: p.customerId || null, buyer: Stri
 
 // { rows, missing }  - "missing" = the SQL setup has not been run yet (the rest of the app keeps working)
 export const isMissingTable = (e) => ["42P01", "PGRST205", "PGRST200"].includes(e?.code);
-export async function fetchPayments() {
+async function readPayments() {
   const all = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from(T).select("*").order("paid_on", { ascending: false }).range(from, from + 999);
@@ -19,6 +21,10 @@ export async function fetchPayments() {
     if (data.length < 1000) break;
   }
   return { rows: all.map(fromRow), missing: false };
+}
+export async function fetchPayments() {
+  const [rows, customers] = await Promise.all([readPayments(), fetchCustomers()]);
+  return unify(rows, customers);
 }
 export async function savePayment(p, isNew) {
   const row = toRow(p);

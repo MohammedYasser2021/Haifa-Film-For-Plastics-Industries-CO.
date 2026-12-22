@@ -38,3 +38,13 @@ export async function removeFile(f) {
   if (error) throw error;
   await supabase.storage.from(BUCKET).remove([f.storage_path]);
 }
+// the photo of a delivery note: stored like an inbox file but not listed in the inbox
+export async function uploadScan(file) {
+  if (file.size > MAX_MB * 1024 * 1024) throw new Error("TOO_BIG");
+  const ext = (file.name.match(/\.[A-Za-z0-9]{1,5}$/) || [""])[0].toLowerCase();
+  const { data: { user } } = await supabase.auth.getUser();
+  const path = `${user.id}/scans/${crypto.randomUUID()}${ext}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false });
+  if (error) throw error;
+  return path;
+}

@@ -7,6 +7,7 @@ import { fill } from "../lib/production";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
 import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, logoBrand, logoFull, makeLogo, isOther, otherLabel, isAdhesive, isRealDate } from "../lib/utils";
+import ScanPane from "./ScanPane";
 import { parseQuickLines, parseWeights } from "../lib/checks";
 
 const base = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
@@ -241,7 +242,8 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
 
   return (
     <>
-      <div ref={listRef} className="min-h-0 flex-1 space-y-6 overflow-y-auto bg-slate-50/60 px-4 py-4 sm:px-6 sm:py-5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <div ref={listRef} className="min-w-0 flex-1 lg:overflow-y-auto space-y-6 bg-slate-50/60 px-4 py-4 sm:px-6 sm:py-5">
         <section className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label={t("supplier")} className="lg:col-span-2">
@@ -357,6 +359,10 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
           <Field label={t("notes")}><textarea rows={3} className={base} value={d.notes} onChange={(e) => up("notes", e.target.value)} /></Field>
           <Field label={t("receiver")}><input className={base} value={d.receiver} onChange={(e) => up("receiver", e.target.value)} /></Field>
         </section>
+      </div>
+      <aside className={`shrink-0 border-t border-slate-100 lg:border-s lg:border-t-0 ${d.scanPath ? "lg:w-[38%]" : "lg:w-56"}`}>
+        <ScanPane path={d.scanPath} onChange={(v) => up("scanPath", v)} />
+      </aside>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white px-4 py-3 sm:px-6 sm:py-4">

@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { num, parseNotes, composeNotes, normColor } from "./utils";
+import { unify } from "./aliases";
 
 const fromRow = (r) => {
   const { notes, meta } = parseNotes(r.notes);
@@ -9,7 +10,7 @@ const fromRow = (r) => {
   measure: adhesive || meta.measure === "other" || meta.unit === "kg" ? "other" : "m", unitName: adhesive ? "kg" : meta.unitName ?? (meta.unit === "kg" ? "kg" : ""), measureTotal: meta.total ?? meta.kg ?? "",
   product: meta.product ?? "", sheet: meta.sheet ?? null, unk: meta.unk ?? null,
   id: r.id, buyer: r.buyer, customerId: r.customer_id, orderNo: r.order_no, date: r.delivery_date, currency: r.currency,
-  notes, receiver: r.receiver, updatedAt: r.updated_at, createdAt: r.created_at, scanPath: r.scan_path,
+  notes, receiver: r.receiver, updatedAt: r.updated_at, createdAt: r.created_at, scanPath: meta.scan ?? r.scan_path,
   items: [...(r.delivery_items || [])].sort((a, b) => a.position - b.position).map((i, idx) => ({
     id: i.id, color: normColor(i.color), logo: i.logo, viscosity: i.viscosity,
     thickness: i.thickness, width: i.width, length: i.length, qty: i.qty, price: i.price,
@@ -20,13 +21,13 @@ const fromRow = (r) => {
 
 // the database returns a limited number of rows per request (1000 by default), so we read page after page until nothing is left
 export async function fetchDeliveries() {
-  const all = [];
+  const all = [], customers = await fetchCustomers();
   for (;;) {
     const { data, error } = await supabase.from("deliveries").select("*, delivery_items(*)")
       .order("delivery_date", { ascending: false }).order("created_at", { ascending: false }).order("id")
       .range(all.length, all.length + 999);
     if (error) throw error;
-    if (!data.length) return all.map(fromRow);
+    if (!data.length) return unify(all.map(fromRow), customers);
     all.push(...data);
   }
 }
@@ -64,7 +65,7 @@ export async function deleteDeliveries(ids) {
 }
 
 // ---------- customers ----------
-const toCustomer = (r) => ({ id: r.id, nameEn: r.name_en, nameZh: r.name_zh || "", code: r.code || "" });
+const toCustomer = (r) => ({ id: r.id, nameEn: r.name_en, nameZh: r.name_zh || "", code: r.code || "", aliases: r.aliases || [] });
 export async function fetchCustomers() {
   const { data, error } = await supabase.from("customers").select("*").order("name_en");
   if (error) throw error;
@@ -72,6 +73,8 @@ export async function fetchCustomers() {
 }
 export async function saveCustomer(c) {
   const row = { name_en: c.nameEn.trim(), name_zh: c.nameZh.trim(), code: c.code.trim().toUpperCase() };
+  // needs supabase-customer-aliases.sql; only sent when there is something to write
+  if (c.aliases?.length || c.hadAliases) row.aliases = (c.aliases || []).map((a) => a.trim()).filter(Boolean);
   const q = c.id ? supabase.from("customers").update(row).eq("id", c.id) : supabase.from("customers").insert(row);
   const { error } = await q;
   if (error) throw new Error(error.code === "23505" ? "EXISTS" : error.message);

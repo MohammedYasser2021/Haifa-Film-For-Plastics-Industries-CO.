@@ -77,7 +77,7 @@ export function buildExcelRows(records, { customers, existing, source }) {
     const adhesive = isAdhType(h.type);
     const h_adhesive = () => adhesive;   // Adhesive Film: the weights are read too; colour / logo / brand / viscosity / thickness that the note does not say are asked from the factory exactly like for regular film
 
-    let cust = customers.find((c) => norm(c.nameEn) === norm(h.customer) || (c.nameZh && norm(c.nameZh) === norm(h.customer)));
+    let cust = customers.find((c) => (c.aliases || []).some((a) => norm(a) === norm(h.customer))) || customers.find((c) => norm(c.nameEn) === norm(h.customer) || (c.nameZh && norm(c.nameZh) === norm(h.customer)));
     if (!cust && h.order.startsWith("HF")) cust = [...customers].filter((c) => c.code && h.order.startsWith(`HF${c.code}`)).sort((a, b) => b.code.length - a.code.length)[0];
     const buyer = cust ? cust.nameEn : h.customer;
     if (!buyer) add("noBuyer", "error"); else if (!cust) add("newCustomer");
@@ -144,7 +144,8 @@ export function buildExcelRows(records, { customers, existing, source }) {
     else if (same.length) add("sameOrderDate");
     // a saved delivery with the same order number + date can be REPLACED by this one (fixing a wrong first import)
     const old = same.length === 1 ? same[0] : null;
-    const replace = old ? { id: old.id, updatedAt: old.updatedAt, createdAt: old.createdAt, receiver: old.receiver, notes: old.notes } : null;
+    const saved = same;   // for the side by side comparison
+    const replace = old ? { id: old.id, updatedAt: old.updatedAt, createdAt: old.createdAt, scanPath: old.scanPath, receiver: old.receiver, notes: old.notes } : null;
     const key = `${h.order}|${h.date}|${adhesive ? "kg" : "m2"}${r1(size)}`;
     if (h.order && taken.has(key)) add("duplicate", "dup"); else if (h.order) taken.add(key);
 
@@ -165,7 +166,7 @@ export function buildExcelRows(records, { customers, existing, source }) {
       currency: h.currency || "EGP", items, notes: h.notes || "", receiver: "", measure: adhesive ? "other" : "m", unitName: adhesive ? "kg" : "", measureTotal: "",
       product: h.product, sheet: Object.keys(sheet).length ? sheet : null };
     const status = issues.some((i) => i.level === "dup") ? "dup" : issues.some((i) => i.level === "error") ? "error" : issues.length ? "review" : "ok";
-    return { id: delivery.id, delivery, issues, status, rolls, sqm: adhesive ? 0 : r1(sqm), paperSqm: !adhesive && h.total != null && h.total !== "" ? r1(given) : null,
+    return { saved, id: delivery.id, delivery, issues, status, rolls, sqm: adhesive ? 0 : r1(sqm), paperSqm: !adhesive && h.total != null && h.total !== "" ? r1(given) : null,
       kg: adhesive ? r1(nwSum) : null, paperKg: adhesive && typeof h.sheetNw === "number" ? r1(h.sheetNw) : null, pages: [ref], date: h.date, replace, missing: summarize(!h.order, flags) };
   });
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.pages[0].localeCompare(b.pages[0]));

@@ -204,7 +204,7 @@ export default function App() {
       {current === "backup" && <BackupPage list={list} customers={customers} />}
 
       {modal?.type === "form" && (
-        <Modal size="max-w-4xl" title={isNew ? t("newDelivery") : t("editTitle")} subtitle={[deliveryCode(modal.delivery), modal.delivery.orderNo].filter(Boolean).join(" · ")} onClose={close}>
+        <Modal size="max-w-7xl" title={isNew ? t("newDelivery") : t("editTitle")} subtitle={[deliveryCode(modal.delivery), modal.delivery.orderNo].filter(Boolean).join(" · ")} onClose={close}>
           <DeliveryForm initial={modal.delivery} onSave={save} onCancel={close} customers={customers} />
         </Modal>
       )}

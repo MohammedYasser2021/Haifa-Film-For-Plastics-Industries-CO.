@@ -6,6 +6,7 @@ import { useFeedback } from "./Feedback";
 import { Spinner } from "./Spinner";
 import Modal from "./Modal";
 import DeliveryForm from "./DeliveryForm";
+import CompareImport from "./CompareImport";
 import MissingSender from "./MissingSender";
 import { saveDelivery } from "../lib/api";
 
@@ -21,6 +22,7 @@ export default function ImportReview({ built, customers, onSaved }) {
   const [state, setState] = useState({});              // row id -> saving | saved | failed
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [comparing, setComparing] = useState(null);
 
   const selectable = (r) => r.status !== "error" && r.status !== "dup" && state[r.id] !== "saved";
   const status = (r) => (state[r.id] === "saved" ? "saved" : r.status);
@@ -31,7 +33,7 @@ export default function ImportReview({ built, customers, onSaved }) {
   const saveRow = async (row, delivery, replace = null) => {
     setState((p) => ({ ...p, [row.id]: "saving" }));
     // replace = the saved delivery (same order no. + date) that this one overwrites: same id, so it is an update, not a second copy
-    const d = replace ? { ...delivery, id: replace.id, updatedAt: replace.updatedAt, createdAt: replace.createdAt, receiver: delivery.receiver || replace.receiver, notes: delivery.notes || replace.notes } : delivery;
+    const d = replace ? { ...delivery, id: replace.id, updatedAt: replace.updatedAt, createdAt: replace.createdAt, receiver: delivery.receiver || replace.receiver, scanPath: delivery.scanPath || replace.scanPath, notes: delivery.notes || replace.notes } : delivery;
     try { await saveDelivery(d, !replace); setState((p) => ({ ...p, [row.id]: "saved" })); return true; }
     catch { setState((p) => ({ ...p, [row.id]: "failed" })); return false; }
   };
@@ -47,6 +49,16 @@ export default function ImportReview({ built, customers, onSaved }) {
   const replaceRow = async (r) => {
     if (!(await confirm({ title: t("importReplace"), message: t("importReplaceAsk"), confirmText: t("importReplace"), hint: false }))) return;
     if (await saveRow(r, r.delivery, r.replace)) { await onSaved(); success(t("importReplaced")); } else error(t("saveError"));
+  };
+  // the saved delivery, edited next to the file: update it, and this line of the file is done (it must not be imported as a second copy)
+  const saveMerged = async (d) => {
+    const row = comparing;
+    try { await saveDelivery(d, false); } catch { error(t("saveError")); return; }   // the window stays open: nothing typed is lost
+    setState((p) => ({ ...p, [row.id]: "saved" }));
+    setChosen((p) => { const n = new Set(p); n.delete(row.id); return n; });
+    setComparing(null);
+    await onSaved();
+    success(t("mrgSaved"));
   };
   const saveEdited = async (d) => {
     const row = editing;
@@ -86,7 +98,7 @@ export default function ImportReview({ built, customers, onSaved }) {
                 <tr key={r.id} className={st === "saved" ? "opacity-60" : ""}>
                   <td className={td}><input type="checkbox" disabled={!selectable(r)} checked={chosen.has(r.id)} onChange={() => toggle(r.id)} /></td>
                   <td className={`${td} whitespace-nowrap`}>{r.delivery.date}</td>
-                  <td className={td}>{r.delivery.buyer || "—"}{r.kg != null && <span className="ms-2 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">{t("adhShort")}</span>}</td>
+                  <td className={td}>{r.delivery.buyer || "—"}{r.kg != null && <span className="ms-2 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 inline-block whitespace-nowrap">{t("adhShort")}</span>}</td>
                   <td className={`${td} font-mono text-xs`}>{r.delivery.orderNo || "—"}</td>
                   <td className={td}>{r.rolls}</td>
                   <td className={`${td} whitespace-nowrap`}>{r.kg != null ? <>{r.kg} kg{r.paperKg != null && Math.abs(r.paperKg - r.kg) > 0.3 && <span className="text-xs text-red-600"> ({t("paperTotal")} {r.paperKg})</span>}</> : r.sqm}{r.paperSqm != null && Math.abs(r.paperSqm - r.sqm) > 0.3 && <span className="text-xs text-red-600"> ({t("paperTotal")} {r.paperSqm})</span>}</td>
@@ -97,7 +109,7 @@ export default function ImportReview({ built, customers, onSaved }) {
                     {st !== "saved" && r.missing?.length > 0 && <p className="mt-1 text-xs font-medium text-amber-700">{t("navMissing")}: {r.missing.map((m) => t(`miss_${m.field}`)).join(", ")}</p>}
                     {st !== "saved" && r.issues.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-slate-500">{r.issues.map((i, k) => <li key={k}>• {fill(t(`iss_${i.code}`), i.args)}</li>)}</ul>}
                   </td>
-                  <td className={td}><div className="flex flex-col gap-1">{st !== "saved" && r.replace && <button disabled={state[r.id] === "saving"} onClick={() => replaceRow(r)} className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50">{t("importReplace")}</button>}{st !== "saved" && <button onClick={() => setEditing(r)} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"><Pencil size={12} />{t("edit")}</button>}</div></td>
+                  <td className={td}><div className="flex flex-col gap-1">{st !== "saved" && r.saved?.length > 0 && <button onClick={() => setComparing(r)} className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-sky-700">{t("cmpButton")}</button>}{st !== "saved" && r.replace && <button disabled={state[r.id] === "saving"} onClick={() => replaceRow(r)} className="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50">{t("importReplace")}</button>}{st !== "saved" && <button onClick={() => setEditing(r)} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"><Pencil size={12} />{t("edit")}</button>}</div></td>
                 </tr>
               );
             })}
@@ -105,8 +117,10 @@ export default function ImportReview({ built, customers, onSaved }) {
         </table>
       </DragScroll>
 
+      {comparing && <CompareImport row={comparing} customers={customers} onMerge={saveMerged} onClose={() => setComparing(null)} onReplace={comparing.replace ? () => { const r = comparing; setComparing(null); replaceRow(r); } : null} />}
+
       {editing && (
-        <Modal size="max-w-4xl" title={t("editTitle")} subtitle={`${editing.delivery.date} · ${editing.delivery.orderNo || ""}`} onClose={() => setEditing(null)}>
+        <Modal size="max-w-7xl" title={t("editTitle")} subtitle={`${editing.delivery.date} · ${editing.delivery.orderNo || ""}`} onClose={() => setEditing(null)}>
           <DeliveryForm initial={editing.delivery} onSave={saveEdited} onCancel={() => setEditing(null)} customers={customers} />
         </Modal>
       )}
