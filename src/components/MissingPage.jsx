@@ -5,7 +5,7 @@ import MissingSender from "./MissingSender";
 import MissingImport from "./MissingImport";
 import { missingOfDelivery, missingPrice, invoiceOf } from "../lib/missing";
 import { localISO, weekStartISO } from "../lib/utils";
-import { fetchAsks, logAsks, cancelAsk, daysSince } from "../lib/askLog";
+import { fetchAsks, logAsks, cancelAsk, cancelAsks, daysSince } from "../lib/askLog";
 
 // what was already asked and is not answered yet (reloaded when the window gets the focus and every minute)
 function useAsks() {
@@ -58,15 +58,22 @@ export default function MissingPage({ list, label, role, onChanged, onEdit }) {
     catch (e) { fail(e.message === "NO_TABLE" ? t("askNoTable") : t("askLogFail")); }
   };
   const onCancelAsk = async (a) => { try { await cancelAsk(a.id); await asks.reload(); success(t("askStopped")); } catch { fail(t("saveError")); } };
-  const tabCls = (k) => `rounded-lg px-4 py-2 text-sm font-medium ${tab === k ? "bg-sky-600 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"}`;
+  const onCancelMany = async (list) => { try { await cancelAsks(list.map((a) => a.id)); success(t("askStopped")); } catch { fail(t("saveError")); } await asks.reload(); };
+  const tabCls = (k) => `-mb-px border-b-2 px-1 pb-2.5 text-sm font-semibold ${tab === k ? "border-sky-600 text-sky-700" : "border-transparent text-slate-500 hover:text-slate-800"}`;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex gap-6 border-b border-slate-200">
         <button className={tabCls("ask")} onClick={() => setTab("ask")}>{t("missTabAsk")}</button>
-        <button className={tabCls("wait")} onClick={() => setTab("wait")}>{t("askTabWait")}{waitCount > 0 && <span className={`ms-1.5 rounded-full px-1.5 text-xs ${waitUrgent ? "bg-red-500 text-white" : tab === "wait" ? "bg-white/25" : "bg-amber-100 text-amber-800"}`}>{waitCount}</span>}</button>
-        {tab === "ask" && <div className="flex overflow-hidden rounded-lg ring-1 ring-slate-200">
-          {[["fu", "missWhoFu"], ["price", "missWhoPrice"]].map(([k, key]) => <button key={k} onClick={() => setWho(k)} className={`px-3 py-2 text-sm font-medium ${who === k ? "bg-amber-400 text-slate-900" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{t(key)}</button>)}
-        </div>}
+        <button className={tabCls("wait")} onClick={() => setTab("wait")}>{t("askTabWait")}{waitCount > 0 && <span className={`ms-2 rounded-full px-2 py-0.5 text-xs ${waitUrgent ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{waitCount}</span>}</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex gap-1 rounded-xl bg-slate-100 p-1">
+          {[["fu", "missWhoFu"], ["price", "missWhoPrice"]].map(([k, key]) => { const [name, what] = t(key).split(" · "); return (
+            <button key={k} onClick={() => setWho(k)} className={`rounded-lg px-4 py-1.5 text-start ${who === k ? "bg-white shadow-sm" : "hover:bg-white/60"}`}>
+              <span className={`block text-sm font-semibold ${who === k ? "text-slate-900" : "text-slate-500"}`}>{name}{tab === "wait" && waiting[k].length > 0 && <span className="ms-1.5 text-xs text-amber-700">{waiting[k].length}</span>}</span>
+              <span className="block text-xs text-slate-400">{what}</span>
+            </button>); })}
+        </div>
         {tab === "ask" && (
           <label className="ms-auto flex items-center gap-2 text-sm text-slate-500">{t("missPeriod")}
             <select value={days} onChange={(e) => setDays(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700">
@@ -82,9 +89,9 @@ export default function MissingPage({ list, label, role, onChanged, onEdit }) {
         <div className="space-y-4">
           <p className="text-sm text-slate-500">{t("askWaitHint")}</p>
           {asks.error === "NO_TABLE" && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t("askNoTable")}</p>}
-          {!waitCount && asks.error !== "NO_TABLE" && <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">{t("askWaitNone")}</p>}
-          {[["fu", "askWaitFu"], ["price", "askWaitPrice"]].filter(([w]) => waiting[w].length).map(([w, key]) => (
-            <MissingSender key={w} who={w} reminder groupByDay entries={waiting[w]} title={`${t(key)} (${waiting[w].length})`} hint={t("askOldest").replace("{0}", daysSince(waiting[w][0].ask.firstAt))} onEdit={manage ? onEdit : undefined} onSent={manage ? onSent(w) : undefined} onCancelAsk={manage ? onCancelAsk : undefined} />
+          {!waiting[who].length && asks.error !== "NO_TABLE" && <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">{t("askWaitNone")}</p>}
+          {[["fu", "askWaitFu"], ["price", "askWaitPrice"]].filter(([w]) => w === who && waiting[w].length).map(([w, key]) => (
+            <MissingSender key={w} who={w} reminder entries={waiting[w]} title={`${t(key)} (${waiting[w].length})`} hint={t("askOldest").replace("{0}", daysSince(waiting[w][0].ask.firstAt))} groupByDay onEdit={manage ? onEdit : undefined} onSent={manage ? onSent(w) : undefined} onCancelAsk={manage ? onCancelAsk : undefined} onCancelMany={manage ? onCancelMany : undefined} />
           ))}
         </div>
       )}

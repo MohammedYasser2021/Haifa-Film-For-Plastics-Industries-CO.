@@ -1,4 +1,4 @@
-import { num, optText, COLORS, VISCOSITIES, logoBase, logoBrand, makeLogo, dateText, itemSqm } from "./utils";
+import { num, optText, COLORS, VISCOSITIES, logoBase, logoBrand, makeLogo, dateText, itemSqm, totals } from "./utils";
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // "What is missing on this delivery note?"  +  the message that asks the factory (Mr. Fu) for it.
@@ -93,27 +93,21 @@ function block(e, n) {
   const who = [inv ? `发货单 ${inv}` : "发货单", d.date ? dateText(d.date, "zh") : "", d.buyer, d.orderNo].filter(Boolean).join(" | ");
   const lines = e.missing.map((m) => {
     const rows = rowsText(d, m.rows);
-    return `   - ${ASK[m.field]}${rows ? `  [${rows}]` : ""}`;
+    return `${ASK[m.field]}${rows ? ` [${rows}]` : ""}`;
   });
-  return `*${n}) ${who}*\n${lines.join("\n")}\n`;
+  return `*${n}) ${who}*\n缺少：${lines.join("、")}\n`;
 }
 
-// entries: [{ delivery, missing, invoice? }]  ->  one or more messages (a long list is cut at a delivery boundary so the WhatsApp link stays short enough)
-export function buildMessages(entries, { url = "", maxEncoded = 3500, reminder = false } = {}) {
+// entries: [{ delivery, missing, invoice? }]  ->  ONE message: one greeting, all the deliveries, one thank-you
+export function buildMessages(entries, { url = "", reminder = false } = {}) {
   if (!entries.length) return [];
   const blocks = entries.map((e, i) => block(e, i + 1));
-  const head = () => `${HEAD}\n${reminder ? REMIND_INTRO : INTRO}\n\n`;
-  const foot = `\n${REPLY}${url ? `\n${url}` : ""}\n${THANKS}`;
-  const enc = (arr) => encodeURIComponent(head() + arr.join("\n") + foot).length;
-  const groups = [];
-  let cur = [];
-  for (const b of blocks) {
-    if (cur.length && enc([...cur, b]) > maxEncoded) { groups.push(cur); cur = []; }
-    cur.push(b);
-  }
-  if (cur.length) groups.push(cur);
-  return groups.map((g, i) => head() + g.join("\n") + foot);
+  return [`${HEAD}\n${reminder ? REMIND_INTRO : INTRO}\n\n${blocks.join("\n")}\n${REPLY}${url ? `\n${url}` : ""}\n${THANKS}`];
 }
+
+// a very long text does not fit in a WhatsApp link: then it is copied and the chat is opened empty (paste it there)
+export const MAX_LINK = 6000;
+export const tooLong = (text) => encodeURIComponent(text).length > MAX_LINK;
 
 // 01098651775 (Egyptian mobile, written locally) -> 201098651775 ; numbers that already have a country code are kept
 export function waNumber(phone) {
@@ -122,7 +116,7 @@ export function waNumber(phone) {
   else if (d.startsWith("0")) d = `20${d.slice(1)}`;
   return d;
 }
-export const waLink = (phone, text) => `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`;
+export const waLink = (phone, text) => `https://wa.me/${waNumber(phone)}${tooLong(text) ? "" : `?text=${encodeURIComponent(text)}`}`;
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // the answers of Mr. Fu -> the delivery.  answers = { order, color, logo, brand, viscosity, thickness }  (only the filled ones are used)
@@ -180,23 +174,15 @@ function priceBlock(e, n) {
   const who = [inv ? `Delivery ${inv}` : "Delivery", d.date ? dateText(d.date, "en") : "", d.buyer, d.orderNo].filter(Boolean).join(" | ");
   const kg = d.kind === "adhesive";
   const sqm = d.items.reduce((s, i) => s + itemSqm(i), 0), rolls = d.items.reduce((s, i) => s + num(i.qty), 0);
-  const size = kg ? "" : `Total: ${Math.round(sqm).toLocaleString("en-US")} sqm / ${rolls} rolls`;
+  const fmt = (x) => (Math.round(x * 10) / 10).toLocaleString("en-US");
+  const size = kg ? `Net weight: ${fmt(totals(d).nw)} kg / ${rolls} rolls` : `Total: ${Math.round(sqm).toLocaleString("en-US")} sqm / ${rolls} rolls`;   // Adhesive Film is priced on the NET kg
   const rows = rowsText(d, e.missing[0]?.rows);
   const { color, logo } = colorLogo(d);
-  return `*${n}) ${who}*\n${size ? `   - ${size}\n` : ""}   - Color: ${color}\n   - Logo: ${logo}\n   - Unit price per ${kg ? "kg" : "sqm"} + currency${rows ? `  [${rows}]` : ""}\n`;
+  return `*${n}) ${who}*\n${size} | Color: ${color} | Logo: ${logo}\nPrice per ${kg ? "kg" : "sqm"}: ${rows ? ` [${rows}]` : ""}\n`;
 }
-export function buildPriceMessages(entries, { url = "", maxEncoded = 3500, name = RECIPIENTS.price.name, reminder = false } = {}) {
+export function buildPriceMessages(entries, { url = "", name = RECIPIENTS.price.name, reminder = false } = {}) {
   if (!entries.length) return [];
   const blocks = entries.map((e, i) => priceBlock(e, i + 1));
-  const head = () => `Hello ${name},\n${reminder ? "Reminder: I am still waiting for the unit price of these deliveries:" : "I need the unit price for these deliveries:"}\n\n`;
-  const foot = `\nPlease reply here with the prices.${url ? `\n${url}` : ""}\nThank you!`;
-  const enc = (arr) => encodeURIComponent(head() + arr.join("\n") + foot).length;
-  const groups = [];
-  let cur = [];
-  for (const b of blocks) {
-    if (cur.length && enc([...cur, b]) > maxEncoded) { groups.push(cur); cur = []; }
-    cur.push(b);
-  }
-  if (cur.length) groups.push(cur);
-  return groups.map((g, i) => head() + g.join("\n") + foot);
+  const intro = reminder ? "Reminder: I am still waiting for the unit price of these deliveries:" : "I need the unit price for these deliveries:";
+  return [`Hello ${name},\n${intro}\n\n${blocks.join("\n")}\nPlease reply here with the prices and currency.${url ? `\n${url}` : ""}\nThank you!`];
 }

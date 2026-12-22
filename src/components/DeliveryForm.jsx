@@ -2,10 +2,12 @@ import React, { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { Plus, Trash2, Lock, Zap, Tag, Pencil, Check, X } from "lucide-react";
 import { useI18n } from "../lib/i18n";
+import { useFeedback } from "./Feedback";
+import { fill } from "../lib/production";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
 import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, logoBrand, logoFull, makeLogo, isOther, otherLabel, isAdhesive, isRealDate } from "../lib/utils";
-import { parseQuickLines } from "../lib/checks";
+import { parseQuickLines, parseWeights } from "../lib/checks";
 
 const base = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100";
 
@@ -122,6 +124,7 @@ const untouched = (d) => d.items.length === 1 && !num(d.items[0].width) && !num(
 
 export default function DeliveryForm({ initial, onSave, onCancel, customers = [] }) {
   const { t, o, c } = useI18n();
+  const { confirm } = useFeedback();
   const [d, setD] = useState(() => {
     const c = structuredClone(initial);
     c.items = c.items.map((i) => ({ ...i, logo: logoFull(i.logo) }));   // "Logo:Brand" keeps its brand
@@ -133,6 +136,9 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
   const [busy, setBusy] = useState(false);
   const [quick, setQuick] = useState("");
   const [quickBad, setQuickBad] = useState([]);
+  const [wtxt, setWtxt] = useState("");       // Adhesive Film: the weights pasted / typed (gross net gross net ...)
+  const [wmsg, setWmsg] = useState(null);      // { ok, text } result of the last "Add rolls"
+  const [fullRolls, setFullRolls] = useState(false);
   const T = totals(d);
   const listRef = useRef(null);       // the scrolling area of the form
   const scrollToId = useRef(null);    // id of the row that "Add row" just created
@@ -156,11 +162,24 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
   });
   const up = (k, v) => setD((p) => ({ ...p, [k]: v }));
   const adhesive = isAdhesive(d);
-  const typeLocked = !!d.createdAt;   // the type of a saved delivery is fixed (duplicate it to make the other type)
+  // Adhesive Film: a note has ONE size / thickness / price and dozens of rolls, so the rolls are shown as a compact list of weights (the full card of every roll is one click away)
+  const sameSpec = ["width", "length", "thickness", "color", "logo", "viscosity", "price"].every((k) => d.items.every((i) => String(i[k] ?? "") === String(d.items[0]?.[k] ?? "")));
+  const compact = adhesive && sameSpec && !fullRolls;
+  const saved = !!d.createdAt;   // the type of a SAVED delivery can be changed too, but only after a confirmation (the totals change)
+  const changeKind = async (v) => {
+    if (v === (adhesive ? "adhesive" : "regular")) return;
+    if (saved && !(await confirm({ title: t("typeChangeTitle"), message: t(v === "adhesive" ? "typeChangeToAdh" : "typeChangeToReg"), hint: false, confirmText: t("typeChangeOk") }))) return;
+    setKind(v);
+  };
   // regular <-> Adhesive Film: every row keeps its spec / width / meters / rolls; adhesive rows also get Gross / Net weight
+  // the notes of an imported note often say "G.W 2149.5 kg / N.W 2045.5 kg": a delivery with ONE row gets those weights when it is turned into Adhesive Film
+  const kgInNotes = (notes) => {
+    const pick = (re) => { const m = String(notes || "").match(re); const v = m ? Number(m[1].replace(/,/g, "")) : NaN; return Number.isFinite(v) && v > 0 ? String(v) : ""; };
+    return { gw: pick(/\bG\.?\s?W\.?\s*[:=]?\s*([\d][\d,]*\.?\d*)\s*kg/i), nw: pick(/\bN\.?\s?W\.?\s*[:=]?\s*([\d][\d,]*\.?\d*)\s*kg/i) };
+  };
   const setKind = (kind) => setD((p) => ({
     ...p, kind, ...(kind === "adhesive" ? { measure: "other", unitName: "kg", measureTotal: "" } : { measure: "m", unitName: "", measureTotal: "" }),
-    items: p.items.map((i) => (kind === "adhesive" ? { ...i, adh: true, gw: i.gw ?? "", nw: i.nw ?? "" } : (({ adh, gw, nw, ...r }) => r)(i))),
+    items: p.items.map((i, _x, all) => (kind === "adhesive" ? { ...i, adh: true, gw: i.gw ?? (all.length === 1 ? kgInNotes(p.notes).gw : ""), nw: i.nw ?? (all.length === 1 ? kgInNotes(p.notes).nw : "") } : (({ adh, gw, nw, ...r }) => r)(i))),
   }));
   const upItem = (id, k, v) => setD((p) => ({ ...p, items: p.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
   const delItem = (id) => setD((p) => ({ ...p, items: p.items.filter((i) => i.id !== id) }));
@@ -169,7 +188,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     scrollToId.current = row.id;
     setD((p) => {
       const l = p.items.at(-1);
-      return { ...p, items: [...p.items, { ...row, ...(isAdhesive(p) && { adh: true, gw: "", nw: "" }), ...(l && { color: l.color, logo: l.logo, viscosity: l.viscosity, thickness: l.thickness, price: l.price }) }] };
+      return { ...p, items: [...p.items, { ...row, ...(isAdhesive(p) && { adh: true, gw: "", nw: "" }), ...(l && { color: l.color, logo: l.logo, viscosity: l.viscosity, thickness: l.thickness, price: l.price, ...(isAdhesive(p) && { width: l.width, length: l.length, qty: "1" }) }) }] };
     });
   };
   // after "Add row": scroll down to the new row and put the cursor in its Width field, ready to type
@@ -180,7 +199,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
     const el = listRef.current?.querySelector(`[data-item="${id}"]`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.querySelector('[data-field="width"]')?.focus({ preventScroll: true });
+    (el.querySelector('[data-field="width"]') || el.querySelector('[data-field="gw"]'))?.focus({ preventScroll: true });
   }, [d.items.length]);
   // 4) "1295x1000 14" lines -> rows; they take thickness / price / color / ... from the last row
   const addQuick = () => {
@@ -194,6 +213,21 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
       const made = items.map((x) => ({ ...emptyItem(), ...(isAdhesive(p) && { adh: true, gw: "", nw: "" }), ...spec, ...x }));
       return { ...p, items: untouched(p) ? made : [...p.items, ...made] };
     });
+  };
+  // Adhesive Film: paste the weights of ALL the rolls ("gross net gross net ...") -> one row per roll with the size / thickness / price of the first row; rows without any weight are replaced
+  const addWeights = () => {
+    const { rolls, odd, swapped } = parseWeights(wtxt);
+    if (odd) return setWmsg({ ok: false, text: fill(t("rollsOdd"), odd) });
+    if (!rolls.length) return setWmsg({ ok: false, text: t("rollsNone") });
+    setD((p) => {
+      const l = p.items[0] || emptyItem();
+      const spec = { color: l.color, logo: l.logo, viscosity: l.viscosity, thickness: l.thickness, price: l.price, width: l.width, length: l.length };
+      const made = rolls.map((r) => ({ ...emptyItem(), adh: true, ...spec, qty: "1", gw: String(r.gw), nw: String(r.nw) }));
+      return { ...p, items: [...p.items.filter((i) => num(i.gw) || num(i.nw)), ...made] };
+    });
+    const g = rolls.reduce((s, r) => s + r.gw, 0), n = rolls.reduce((s, r) => s + r.nw, 0), r1 = (x) => Math.round(x * 10) / 10;
+    setWmsg({ ok: !swapped, text: `${fill(t("rollsAdded"), rolls.length, r1(g), r1(n))}${swapped ? ` ${fill(t("rollsSwapped"), swapped)}` : ""}` });
+    setWtxt("");
   };
   const submit = async () => {
     const ok = isRealDate(d.date) && d.buyer.trim() && d.items.length && d.items.every((i) => num(i.width) && num(i.length) && num(i.qty) && (!adhesive || num(i.nw)));   // thickness and price may be added later; Adhesive Film: the net weight is what is priced
@@ -229,18 +263,31 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
             <Field label={t("logo")}><LogoField brands={usedBrands} value={common("logo")} mixed={common("logo") === ""} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
             <Field label={t("viscosity")}><Select value={common("viscosity")} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => setAll("viscosity", v)} /></Field>
             <Field label={t("thickness")}><NumInput value={common("thickness")} suffix="mic" placeholder="35" onChange={(v) => setAll("thickness", v)} /></Field>
+            {adhesive && <Field label={t("width")}><NumInput value={common("width")} suffix={t("meter")} onChange={(v) => setAll("width", v)} /></Field>}
+            {adhesive && <Field label={t("length")}><NumInput value={common("length")} suffix={t("meter")} onChange={(v) => setAll("length", v)} /></Field>}
             <Field label={adhesive ? t("priceKg") : t("price")}><NumInput value={common("price")} suffix={adhesive ? `${d.currency}/kg` : d.currency} onChange={(v) => setAll("price", v)} /></Field>
           </div>
           <div className="mt-4 border-t border-slate-100 pt-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label={t("deliveryType")}><Select value={adhesive ? "adhesive" : "regular"} options={["regular", "adhesive"]} render={(x) => (x === "adhesive" ? t("typeAdhesive") : t("typeRegular"))} onChange={(v) => !typeLocked && setKind(v)} /></Field>
+              <Field label={t("deliveryType")}><Select value={adhesive ? "adhesive" : "regular"} options={["regular", "adhesive"]} render={(x) => (x === "adhesive" ? t("typeAdhesive") : t("typeRegular"))} onChange={changeKind} /></Field>
               {!adhesive && <Field label={t("unitLabel")}><Select value={d.measure || "m"} options={["m", "other"]} render={(x) => (x === "other" ? t("unitOther") : t("unitM"))} onChange={(v) => up("measure", v)} /></Field>}
               {!adhesive && isOther(d) && <Field label={t("unitName")}><input className={base} value={d.unitName || ""} placeholder="kg" onChange={(e) => up("unitName", e.target.value)} /></Field>}
             </div>
-            <p className="mt-2 text-xs text-slate-400">{adhesive ? t("typeAdhesiveHint") : t("otherHint")}{typeLocked ? ` ${t("typeLocked")}` : ""}</p>
+            <p className="mt-2 text-xs text-slate-400">{adhesive ? t("typeAdhesiveHint") : t("otherHint")}{saved ? ` ${t("typeChangeHint")}` : ""}</p>
           </div>
         </section>
 
+        {adhesive ? (
+          <section className="rounded-xl border border-dashed border-sky-200 bg-sky-50/40 p-4">
+            <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-sky-800"><Zap size={15} />{t("rollsPasteTitle")}</h3>
+            <p className="mb-2 text-xs text-slate-500">{t("rollsPasteHint")}</p>
+            <div className="flex items-start gap-2">
+              <textarea rows={3} className={`${base} font-mono`} value={wtxt} placeholder="70 66  69 65  71.5 67.5" onChange={(e) => { setWtxt(e.target.value); setWmsg(null); }} />
+              <button type="button" onClick={addWeights} disabled={!wtxt.trim()} className="shrink-0 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-50">{t("rollsAdd")}</button>
+            </div>
+            {wmsg && <p className={`mt-2 text-xs ${wmsg.ok ? "text-emerald-700" : "text-red-600"}`}>{wmsg.text}</p>}
+          </section>
+        ) : (
         <section className="rounded-xl border border-dashed border-sky-200 bg-sky-50/40 p-4">
           <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-sky-800"><Zap size={15} />{t("quickTitle")}</h3>
           <p className="mb-2 text-xs text-slate-500">{t("quickHint")}</p>
@@ -252,13 +299,33 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
           </div>
           {quickBad.length > 0 && <p className="mt-2 text-xs text-red-600">{t("quickBad")}: {quickBad.join(" | ")}</p>}
         </section>
+        )}
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-700">{t("rows")}</h3>
             <button onClick={addItem} className="flex items-center gap-1 rounded-lg bg-sky-50 px-3 py-1.5 text-sm font-medium text-sky-700 transition hover:bg-sky-100"><Plus size={16} />{t("addRow")}</button>
           </div>
-          {d.items.map((i, idx) => (
+          {adhesive && (sameSpec
+            ? <button type="button" onClick={() => setFullRolls((v) => !v)} className="text-xs font-medium text-sky-700 hover:underline">{fullRolls ? t("rollsCompact") : t("rollsFull")}</button>
+            : <p className="text-xs text-amber-700">{t("rollsDiffer")}</p>)}
+          {compact && (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="grid grid-cols-[2.5rem_5rem_1fr_1fr_2.25rem] items-center gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <span>#</span><span>{t("qty")}</span><span>{t("grossWeight")}</span><span>{t("netWeight")}</span><span />
+              </div>
+              {d.items.map((i, idx) => (
+                <div key={i.id} data-item={i.id} className="grid grid-cols-[2.5rem_5rem_1fr_1fr_2.25rem] items-center gap-2 border-b border-slate-50 px-3 py-1.5 last:border-0">
+                  <span className="text-xs text-slate-400">{idx + 1}</span>
+                  <NumInput value={i.qty} onChange={(v) => upItem(i.id, "qty", v)} />
+                  <NumInput field="gw" value={i.gw ?? ""} suffix="kg" onChange={(v) => upItem(i.id, "gw", v)} />
+                  <NumInput value={i.nw ?? ""} suffix="kg" onChange={(v) => upItem(i.id, "nw", v)} />
+                  {d.items.length > 1 ? <button type="button" onClick={() => delItem(i.id)} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button> : <span />}
+                </div>
+              ))}
+            </div>
+          )}
+          {!compact && d.items.map((i, idx) => (
             <div key={i.id} data-item={i.id} className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("item")} {idx + 1}</span>

@@ -44,5 +44,13 @@ export async function cancelAsk(id) {
   if (error) fail(error);
 }
 
+// the same for many at once ("stop waiting for all" / for one day)
+export async function cancelAsks(ids) {
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await supabase.from(T).update({ status: "cancelled" }).in("id", ids.slice(i, i + 100));
+    if (error) fail(error);
+  }
+}
+
 export const daysSince = (iso) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / DAY));
 export const lateLevel = (iso) => { const d = daysSince(iso); return d >= URGENT_DAYS ? "urgent" : d >= LATE_DAYS ? "late" : "ok"; };

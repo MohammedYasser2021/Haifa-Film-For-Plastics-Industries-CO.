@@ -67,7 +67,7 @@ export default function DeliveryTable(props) {
             <tr>
               {selectable && <th className="w-10 px-3 py-3"><input type="checkbox" className="h-4 w-4 cursor-pointer accent-sky-600" checked={allOnPage} onChange={() => onTogglePage(list.map((d) => d.id), !allOnPage)} title={t("selectAllPage")} aria-label={t("selectAllPage")} /></th>}
               <th className="px-3 py-3 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">{t("idLabel")}</th><Head k="buyer" label={t("buyer")} /><Head k="orderNo" label={t("orderNo")} /><Head k="date" label={t("date")} />
-              <Head k="qty" label={t("qty")} /><Head k="sqm" label={t("sqm")} /><Head k="total" label={t("total")} />
+              <Head k="qty" label={t("qty")} /><Head k="sqm" label={t("sqmKg")} /><Head k="total" label={t("total")} />
               <th className="px-3 py-3 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">{t("actions")}</th>
             </tr>
           </thead>
