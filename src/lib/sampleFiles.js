@@ -44,6 +44,7 @@ export const DELIVERY_COLUMNS = [
   ["nw_kg", "ADHESIVE only, REQUIRED for it: NET weight (kg) of THIS ROLL, exactly as listed on the note (e.g. 66). The price is applied to the net weights", 10],
   ["sheet_gw_kg", "ADHESIVE only, optional: total GROSS kg written on the paper (first row of the delivery)", 12],
   ["sheet_nw_kg", "ADHESIVE only, optional: total NET kg written on the paper (first row of the delivery)", 12],
+  ["page", "Page(s) of this delivery inside the scanned PDF: 7, or 7-8 when it continues on the next page (first page = 1; count the PDF pages, not the number printed on the paper)", 8],
 ];
 
 // which delivery type each column belongs to (shown in the sheet "Instructions")
@@ -73,6 +74,7 @@ export const CLAUDE_RULES = [
   ["F. ADHESIVE film", "type = adhesive on EVERY row. Signs: G.W / N.W in kg (毛重 / 净重), 高温膜 / 高分子膜, a roll-by-roll list. If unsure whether a note is adhesive, ask."],
   ["F1. One row per roll", "Read the 明细 columns pair by pair: first GW/NW pair top to bottom, then the second, then the third; continue onto next pages. qty = 1, gw_kg and nw_kg = that roll as written (never calculate one from the other). The last line may sit on the printed footer: do not miss it."],
   ["F2. Spec", "1350 x 2500m = width_m 1.35, length_m 2500. thickness_mic: 1C = 10, 2C = 20, 2.5C = 25 (a handwritten '25C' is 2.5C: say so). product = the name on the note. color, logo, logo_brand, viscosity: only if written, else EMPTY. sheet_total_sqm EMPTY."],
+  ["F3. page", "Fill 'page' on every row: the position of the page inside the PDF (first page = 1) of that delivery, or a range like 7-8 when it continues onto following pages. If the input is separate photos and not one PDF, leave it empty."],
   ["G. Paper totals", "sheet_rolls / sheet_total_sqm (regular) or sheet_rolls / sheet_gw_kg / sheet_nw_kg (adhesive): FIRST row of the delivery only, as written. They cover the WHOLE delivery. A total on the last page may cover only one block: check which lines add up to it. If the paper gives no total for the delivery, leave them EMPTY: never put your own sum."],
   ["G1. price and currency", "Only if written on the paper or given by the user: price is a number per sqm (adhesive: per NET kg); currency is EGP / USD / CNY / EUR / GBP / SAR / AED. If empty the system shows currency EGP, so always fill currency when you fill a price."],
   ["H. CHECK 1 - every line", "Regular: width_m x length_m x qty = sqm written on that line (0.04 x 190 x 4 = 30.4). Adhesive: every nw <= gw; the difference is usually the same on all rolls, so look again at any different one."],
@@ -92,17 +94,17 @@ export function buildDeliverySample(year = new Date().getFullYear()) {
   const row = (o) => ws.addRow(DELIVERY_COLUMNS.map(([k]) => o[k] ?? null));
   const d1 = iso(year, 1, 5), d2 = iso(year, 1, 12);
   // delivery 1: two items.  Paper total = 1.24 x 4000 x 2 + 1.2 x 3000 x 1 = 13520 sqm, 3 rolls
-  row({ ref: 1, date: d1, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d1.replace(/-/g, "")}`, color: COLORS[0], logo: "No Logo", viscosity: "M", thickness_mic: 45, width_m: 1.24, length_m: 4000, qty: 2, sheet_rolls: 3, price: 0.35, currency: "EGP", notes: "Sample - delete", sheet_total_sqm: 13520 });
-  row({ ref: 1, date: d1, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d1.replace(/-/g, "")}`, color: COLORS[1], logo: "Logo", logo_brand: "Alpha Bond", viscosity: "H", thickness_mic: 50, width_m: 1.2, length_m: 3000, qty: 1, price: 0.42, currency: "EGP" });
+  row({ ref: 1, page: 1, date: d1, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d1.replace(/-/g, "")}`, color: COLORS[0], logo: "No Logo", viscosity: "M", thickness_mic: 45, width_m: 1.24, length_m: 4000, qty: 2, sheet_rolls: 3, price: 0.35, currency: "EGP", notes: "Sample - delete", sheet_total_sqm: 13520 });
+  row({ ref: 1, page: 1, date: d1, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d1.replace(/-/g, "")}`, color: COLORS[1], logo: "Logo", logo_brand: "Alpha Bond", viscosity: "H", thickness_mic: 50, width_m: 1.2, length_m: 3000, qty: 1, price: 0.42, currency: "EGP" });
   // delivery 2: one item.  1.3 x 5000 x 4 = 26000 sqm
-  row({ ref: 2, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, color: COLORS[2], logo: "No Logo", viscosity: "SH", thickness_mic: 40, width_m: 1.3, length_m: 5000, qty: 4, sheet_rolls: 4, price: 0.3, currency: "EGP", sheet_total_sqm: 26000 });
+  row({ ref: 2, page: 2, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, color: COLORS[2], logo: "No Logo", viscosity: "SH", thickness_mic: 40, width_m: 1.3, length_m: 5000, qty: 4, sheet_rolls: 4, price: 0.3, currency: "EGP", sheet_total_sqm: 26000 });
 
   // same order, date and customer as delivery 2, but a separate block with its own brand name on the note = its OWN delivery (new ref)
-  row({ ref: 4, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, color: COLORS[2], logo: "Logo", logo_brand: "Alpha Bond", viscosity: "H", thickness_mic: 70, width_m: 1.52, length_m: 500, qty: 4, sheet_rolls: 4, price: 0.3, currency: "EGP", notes: "Sample - delete (same order, separate block)", sheet_total_sqm: 3040 });
+  row({ ref: 4, page: 3, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, color: COLORS[2], logo: "Logo", logo_brand: "Alpha Bond", viscosity: "H", thickness_mic: 70, width_m: 1.52, length_m: 500, qty: 4, sheet_rolls: 4, price: 0.3, currency: "EGP", notes: "Sample - delete (same order, separate block)", sheet_total_sqm: 3040 });
 
   // delivery 3: ADHESIVE FILM, written like the note: one row per roll (gross / net weight of that roll). 2 rolls: gross 141 kg, net 133 kg -> total = 133 x price per kg
-  row({ ref: 3, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, type: "adhesive", thickness_mic: 20, width_m: 1.35, length_m: 2500, qty: 1, gw_kg: 70, nw_kg: 66, sheet_rolls: 2, price: 1.5, currency: "USD", notes: "Sample - delete (Adhesive Film)", sheet_gw_kg: 141, sheet_nw_kg: 133 });
-  row({ ref: 3, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, type: "adhesive", thickness_mic: 20, width_m: 1.35, length_m: 2500, qty: 1, gw_kg: 71, nw_kg: 67, price: 1.5, currency: "USD" });
+  row({ ref: 3, page: 4, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, type: "adhesive", thickness_mic: 20, width_m: 1.35, length_m: 2500, qty: 1, gw_kg: 70, nw_kg: 66, sheet_rolls: 2, price: 1.5, currency: "USD", notes: "Sample - delete (Adhesive Film)", sheet_gw_kg: 141, sheet_nw_kg: 133 });
+  row({ ref: 3, page: 4, date: d2, customer: SAMPLE_CUSTOMER, order_no: `HFSC${d2.replace(/-/g, "")}`, type: "adhesive", thickness_mic: 20, width_m: 1.35, length_m: 2500, qty: 1, gw_kg: 71, nw_kg: 67, price: 1.5, currency: "USD" });
 
   ws.getRow(1).eachCell((c) => { c.font = { bold: true, color: { argb: "FFFFFFFF" } }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E293B" } }; c.alignment = { horizontal: "center", vertical: "middle" }; });
   ws.columns.forEach((c, i) => { c.width = DELIVERY_COLUMNS[i][2]; });

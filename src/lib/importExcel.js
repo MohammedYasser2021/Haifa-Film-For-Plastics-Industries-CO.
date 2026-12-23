@@ -1,5 +1,6 @@
 import { itemSqm, num, COLORS, VISCOSITIES, CURRENCIES, normColor, isRealDate, today, isAdhesive, totals } from "./utils";
 import { summarize } from "./missing";
+import { matchDeliveries } from "./match";
 
 // Reads the ORGANIZED sheet (sheet "Deliveries": one row = one item, rows with the same `ref` = one delivery) and builds the same
 // row objects as the PDF reader, so the review table is shared.
@@ -28,12 +29,15 @@ const toLogo = (v) => {
 };
 // delivery type column: empty / "regular" = normal film (priced per m2);  "adhesive" (or the Chinese names 高温膜 / 高分子膜) = Adhesive Film (priced per NET kg)
 const isAdhType = (v) => /^(adhesive|adh|高温膜|高分子膜)/i.test(String(v ?? "").trim());
-// the "size" used to recognise the same delivery twice: m2 for regular film, net kg for Adhesive Film (its m2 is always 0, so m2 can not tell two of them apart)
-const sizeOf = (d) => (isAdhesive(d) ? totals(d).nw : d.items.reduce((s, i) => s + itemSqm(i), 0));
-
 // Excel date serial (e.g. 46373) -> YYYY-MM-DD
 const serialToISO = (n) => new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10);
 const cell = (v) => (v instanceof Date ? v : v && typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : "")) : v);
+
+const pageRange = (v) => {
+  const m = String(v ?? "").trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+  const page = m ? +m[1] : "";
+  return { page, pageEnd: m ? Math.max(page, +(m[2] || page)) : "" };
+};
 
 export async function readOrganizedFile(file) {
   const ExcelJS = (await import("exceljs")).default;
@@ -54,7 +58,7 @@ export async function readOrganizedFile(file) {
       if (!["width_m", "length_m", "qty"].some((k) => g(k) != null && g(k) !== "")) return;   // a truly empty row
       ref = `(no ref) row ${n}`;                                                                  // a row with data but no ref is shown as its own (incomplete) delivery, never dropped
     }
-    rows.push({ line: n, ref: String(ref), date: g("date") instanceof Date ? g("date").toISOString().slice(0, 10) : (typeof g("date") === "number" && g("date") > 20000 && g("date") < 80000) ? serialToISO(g("date")) : String(g("date") ?? "").trim(),
+    rows.push({ line: n, ...pageRange(g("page")), ref: String(ref), date: g("date") instanceof Date ? g("date").toISOString().slice(0, 10) : (typeof g("date") === "number" && g("date") > 20000 && g("date") < 80000) ? serialToISO(g("date")) : String(g("date") ?? "").trim(),
       customer: String(g("customer") ?? "").trim(), order: String(g("order_no") ?? "").trim().toUpperCase(), color: String(g("color") ?? "").trim(),
       logo: String(g("logo") ?? "").trim(), logoBrand: String(brandCol ?? "").replace(/\s+/g, " ").trim(), viscosity: String(g("viscosity") ?? "").trim(), thickness: toThickness(g("thickness_mic")), width: toWidthM(g("width_m")), length: toNum(g("length_m")),
       type: String(g("type") ?? "").trim(), gw: toNum(g("gw_kg")), nw: toNum(g("nw_kg")), sheetGw: toNum(g("sheet_gw_kg")), sheetNw: toNum(g("sheet_nw_kg")),
@@ -138,14 +142,6 @@ export function buildExcelRows(records, { customers, existing, source }) {
       if (typeof h.sheetGw === "number" && Math.abs(h.sheetGw - gwSum) > 0.05) add("adhGwMismatch", "warn", r1(h.sheetGw), r1(gwSum));
     } else if (h.total != null && h.total !== "" && Math.abs(given - sqm) > 0.05) add("totalMismatch", "warn", r1(given), r1(sqm));
 
-    // Adhesive Film and regular film never replace each other; two Adhesive notes of the same order + day (e.g. 2C and 2.5C) are told apart by the thickness
-    const same = existing.filter((e) => e.orderNo === h.order && e.date === h.date && isAdhesive(e) === adhesive && (!adhesive || String(e.items[0]?.thickness ?? "") === String(items[0]?.thickness ?? "")));
-    if (same.some((e) => isAdhesive(e) === adhesive && Math.abs(sizeOf(e) - size) < 1)) add("duplicate", "dup");
-    else if (same.length) add("sameOrderDate");
-    // a saved delivery with the same order number + date can be REPLACED by this one (fixing a wrong first import)
-    const old = same.length === 1 ? same[0] : null;
-    const saved = same;   // for the side by side comparison
-    const replace = old ? { id: old.id, updatedAt: old.updatedAt, createdAt: old.createdAt, scanPath: old.scanPath, receiver: old.receiver, notes: old.notes } : null;
     const key = `${h.order}|${h.date}|${adhesive ? "kg" : "m2"}${r1(size)}`;
     if (h.order && taken.has(key)) add("duplicate", "dup"); else if (h.order) taken.add(key);
 
@@ -166,8 +162,20 @@ export function buildExcelRows(records, { customers, existing, source }) {
       currency: h.currency || "EGP", items, notes: h.notes || "", receiver: "", measure: adhesive ? "other" : "m", unitName: adhesive ? "kg" : "", measureTotal: "",
       product: h.product, sheet: Object.keys(sheet).length ? sheet : null };
     const status = issues.some((i) => i.level === "dup") ? "dup" : issues.some((i) => i.level === "error") ? "error" : issues.length ? "review" : "ok";
-    return { saved, id: delivery.id, delivery, issues, status, rolls, sqm: adhesive ? 0 : r1(sqm), paperSqm: !adhesive && h.total != null && h.total !== "" ? r1(given) : null,
-      kg: adhesive ? r1(nwSum) : null, paperKg: adhesive && typeof h.sheetNw === "number" ? r1(h.sheetNw) : null, pages: [ref], date: h.date, replace, missing: summarize(!h.order, flags) };
+    return { saved: [], id: delivery.id, delivery, issues, status, rolls, sqm: adhesive ? 0 : r1(sqm), paperSqm: !adhesive && h.total != null && h.total !== "" ? r1(given) : null,
+      kg: adhesive ? r1(nwSum) : null, paperKg: adhesive && typeof h.sheetNw === "number" ? r1(h.sheetNw) : null, pages: [ref], page: Math.min(...recs.filter((r) => r.page > 0).map((r) => r.page), Infinity) % Infinity || "", pageEnd: Math.max(...recs.map((r) => r.pageEnd || 0)) || "",
+      paperRolls: typeof h.sheetRolls === "number" ? h.sheetRolls : null, date: h.date, replace: null, missing: summarize(!h.order, flags) };
+  });
+  // compare with the system only after ALL the files are read, so two of them can never claim the same saved delivery
+  matchDeliveries(rows.map((r) => r.delivery), existing).forEach(({ level, saved, split }, k) => {
+    if (!level) return;
+    const row = rows[k], old = saved.length === 1 && level > 1 ? saved[0] : null;
+    const priced = (d) => d.items.some((i) => num(i.price) > 0);
+    Object.assign(row, { saved, level, split, hold: level < 3 });
+    row.issues.push({ code: split ? "matchSplit" : ["matchUnsure", "matchLikely", "matchSure"][level - 1], level: level === 3 ? "dup" : "warn", args: [] });
+    if (level === 3) row.status = "dup"; else if (row.status === "ok") row.status = "review";
+    // "replace" takes every row from the file: never offered when that would erase saved prices
+    if (old && !(priced(old) && !priced(row.delivery))) row.replace = { id: old.id, updatedAt: old.updatedAt, createdAt: old.createdAt, scanPath: old.scanPath, receiver: old.receiver, notes: old.notes };
   });
   rows.sort((a, b) => a.date.localeCompare(b.date) || a.pages[0].localeCompare(b.pages[0]));
   return { rows, skipped: [], failed: [], weights: [] };

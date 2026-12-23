@@ -18,12 +18,16 @@ import DeliveryTable from "./components/DeliveryTable";
 import DragScroll from "./components/DragScroll";
 import DeliveryForm from "./components/DeliveryForm";
 import DeliverySheet, { SHEET_WIDTH } from "./components/DeliverySheet";
+import ScanPane from "./components/ScanPane";
 import FitSheet from "./components/FitSheet";
 import Reports from "./components/Reports";
 import CustomersManager from "./components/CustomersManager";
 import UsersManager from "./components/UsersManager";
 import BackupPage from "./components/BackupPage";
 import ImportPage from "./components/ImportPage";
+import MonthCheck from "./components/MonthCheck";
+import ReviewOld from "./components/ReviewOld";
+import CustomerReview from "./components/CustomerReview";
 import ProductionPage from "./components/ProductionPage";
 import MissingPage from "./components/MissingPage";
 import FilesPage from "./components/FilesPage";
@@ -182,6 +186,7 @@ export default function App() {
             <DeliveryTable list={shown} sort={sort} onSort={setSort} label={label}
               selected={selected} onToggle={toggleOne} onTogglePage={togglePage}
               onView={(d) => setModal({ type: "view", delivery: d })}
+              onScan={(d) => setModal({ type: "scan", delivery: d })}
               onEdit={(d) => setModal({ type: "form", delivery: d })}
               onDuplicate={(d) => setModal({ type: "form", delivery: duplicateDelivery(d) })}
               onDelete={canDelete ? remove : null} onExcel={doExcel} onPdf={doPdf} />
@@ -209,9 +214,35 @@ export default function App() {
         </Modal>
       )}
       {modal?.type === "import" && canDelete && (
-        <Modal size="max-w-6xl" title={t("navImport")} subtitle={t("importSub")} onClose={close}>
+        <Modal size="max-w-[96rem]" title={t("navImport")} subtitle={t("importSub")} onClose={close}>
           <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-3 sm:p-6">
-            <ImportPage list={list} customers={customers} onSaved={reload} />
+            <div className="mb-4 grid gap-2 sm:grid-cols-4">
+              {[["import", t("navImport"), lang === "zh" ? "从 Excel 添加新发货单" : "Add new deliveries from Excel"],
+                ["customer", lang === "zh" ? "按客户核对" : "Customer review", lang === "zh" ? "一个客户的所有月份" : "One customer, all months"],
+                ["month", lang === "zh" ? "按月核对" : "Check a month", lang === "zh" ? "系统数据对照扫描 PDF" : "What is saved, against the PDF"],
+                ["old", lang === "zh" ? "核对旧单" : "Review old", lang === "zh" ? "系统数据对照 Excel" : "What is saved, against Excel"]].map(([k, label, hint]) => {
+                const on = (modal.tab || "import") === k;
+                return (
+                  <button key={k} onClick={() => setModal({ type: "import", tab: k })} className={`rounded-2xl border-2 px-4 py-3 text-start transition ${on ? "border-sky-600 bg-sky-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-sky-300"}`}>
+                    <b className="block text-sm">{label}</b><span className={`text-xs ${on ? "text-sky-100" : "text-slate-500"}`}>{hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {modal.tab === "customer" ? <CustomerReview list={list} customers={customers} onSaved={reload} />
+              : modal.tab === "month" ? <MonthCheck list={list} customers={customers} onSaved={reload} />
+              : modal.tab === "old" ? <ReviewOld list={list} customers={customers} onSaved={reload} />
+              : <ImportPage list={list} customers={customers} onSaved={reload} />}
+          </div>
+        </Modal>
+      )}
+      {modal?.type === "scan" && (
+        <Modal size="max-w-[96rem]" title={t("scanView")} subtitle={[deliveryCode(modal.delivery), modal.delivery.orderNo].filter(Boolean).join(" · ")} onClose={close}>
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:h-[80vh] lg:flex-row lg:overflow-hidden">
+            <DragScroll className="min-w-0 shrink-0 overflow-auto bg-slate-50 p-3 lg:w-1/2 lg:shrink">
+              <FitSheet width={SHEET_WIDTH}><DeliverySheet delivery={modal.delivery} lang={lang} buyer={label(modal.delivery)} /></FitSheet>
+            </DragScroll>
+            <div className="h-[75vh] shrink-0 border-t border-slate-100 lg:h-auto lg:w-1/2 lg:border-s lg:border-t-0"><ScanPane path={modal.delivery.scanPath} readOnly /></div>
           </div>
         </Modal>
       )}

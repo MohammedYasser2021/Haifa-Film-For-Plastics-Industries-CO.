@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Eye, Pencil, Trash2, Copy, FileSpreadsheet, FileText, Inbox, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, Eye, Pencil, Trash2, Copy, FileSpreadsheet, FileText, Inbox, ScanLine, ChevronUp, ChevronDown } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { totals, plain, money, isOther, otherLabel, deliveryCode } from "../lib/utils";
 import DragScroll from "./DragScroll";
@@ -30,6 +30,7 @@ function Actions({ d, t, p, mobile }) {
   return (
     <>
       {!mobile && <Btn size={size} title={t("view")} onClick={() => p.onView(d)} cls="text-slate-500 hover:bg-sky-50 hover:text-sky-600"><Eye size={18} /></Btn>}
+      {d.scanPath && p.onScan && <Btn size={size} title={t("scanView")} onClick={() => p.onScan(d)} cls="bg-sky-50 text-sky-700 hover:bg-sky-100"><ScanLine size={18} /></Btn>}
       <Btn size={size} title={t("edit")} onClick={() => p.onEdit(d)} cls="text-slate-500 hover:bg-amber-50 hover:text-amber-600"><Pencil size={18} /></Btn>
       <Btn size={size} title={t("duplicate")} onClick={() => p.onDuplicate(d)} cls="text-slate-500 hover:bg-violet-50 hover:text-violet-600"><Copy size={18} /></Btn>
       <Btn size={size} title={t("excel")} onClick={() => p.onExcel(d)} cls="text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"><FileSpreadsheet size={18} /></Btn>

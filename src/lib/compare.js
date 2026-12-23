@@ -14,10 +14,12 @@ export function compareItems(fileItems, savedItems, adh) {
     (a, b) => (adh ? same(a, b, "gw") && same(a, b, "nw") : same(a, b, "size")),
     (a, b) => (adh ? same(a, b, "gw") || same(a, b, "nw") : same(a, b, "qty") && (n(a.width) === n(b.width) || n(a.length) === n(b.length))),
   ];
-  for (const ok of passes) for (const p of pairs) {
-    if (p.saved) continue;
-    const best = left.filter((s) => !s.used && ok(p.file, s.item)).sort((x, y) => fields.filter((f) => same(p.file, y.item, f)).length - fields.filter((f) => same(p.file, x.item, f)).length)[0];
-    if (best) { best.used = true; p.saved = best.item; }
+  const alike = (a, b) => fields.reduce((t, f) => t + (same(a, b, f) ? (f === "qty" || f === "size" ? 3 : 2) : 0), 0)
+    + (String(a.logo || "").startsWith("Logo") === String(b.logo || "").startsWith("Logo") ? 1 : 0);   // "Logo" and "Logo:Brand" are closer than "No Logo"
+  for (const ok of passes) {
+    const options = [];
+    pairs.forEach((p) => { if (!p.saved) left.forEach((s) => { if (!s.used && ok(p.file, s.item)) options.push({ p, s, score: alike(p.file, s.item) }); }); });
+    for (const { p, s } of options.sort((x, y) => y.score - x.score)) if (!p.saved && !s.used) { s.used = true; p.saved = s.item; }
   }
   const all = [...pairs, ...left.filter((s) => !s.used).map((s) => ({ file: null, saved: s.item }))];
   return all.map((p) => ({ ...p, diff: p.file && p.saved ? fields.filter((f) => !same(p.file, p.saved, f)) : [], kind: !p.saved ? "onlyFile" : !p.file ? "onlySaved" : fields.every((f) => same(p.file, p.saved, f)) ? "same" : "diff" }));

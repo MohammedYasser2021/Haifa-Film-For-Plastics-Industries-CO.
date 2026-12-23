@@ -38,6 +38,37 @@ export async function removeFile(f) {
   if (error) throw error;
   await supabase.storage.from(BUCKET).remove([f.storage_path]);
 }
+// Scans are downloaded once and shown from memory: jumping between pages does not download the PDF again, and no link expires.
+const scanCache = new Map();
+export function scanBlobUrl(path) {
+  if (!scanCache.has(path)) {
+    const p = supabase.storage.from(BUCKET).download(path).then(({ data, error }) => {
+      if (error) throw error;
+      return URL.createObjectURL(/\.pdf$/i.test(path) ? new Blob([data], { type: "application/pdf" }) : data);
+    });
+    p.catch(() => scanCache.delete(path));
+    scanCache.set(path, p);
+  }
+  return scanCache.get(path);
+}
+// number of pages of a PDF, read from its page tree (0 when it cannot be told). Scanners often compress the tree (/ObjStm).
+export async function pdfPageCount(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const text = new TextDecoder("latin1").decode(bytes);
+  const parts = [text];
+  for (const m of text.matchAll(/\/Type\s*\/ObjStm[\s\S]{0,500}?stream\r?\n/g)) {
+    const from = m.index + m[0].length;
+    let to = text.indexOf("endstream", from);
+    while (to > from && (bytes[to - 1] === 10 || bytes[to - 1] === 13)) to--;
+    try { parts.push(await new Response(new Blob([bytes.slice(from, to)]).stream().pipeThrough(new DecompressionStream("deflate"))).text()); }
+    catch { /* another compression: that block is skipped */ }
+  }
+  let max = 0;
+  for (const part of parts)
+    for (const [dict] of part.matchAll(/<<[^<>]*>>/g))
+      if (/\/Type\s*\/Pages\b/.test(dict)) max = Math.max(max, Number(dict.match(/\/Count\s+(\d+)/)?.[1]) || 0);
+  return max;
+}
 // the photo of a delivery note: stored like an inbox file but not listed in the inbox
 export async function uploadScan(file) {
   if (file.size > MAX_MB * 1024 * 1024) throw new Error("TOO_BIG");

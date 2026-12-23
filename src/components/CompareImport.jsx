@@ -11,12 +11,13 @@ const HEAD = { size: "cmpSize", qty: "qty", gw: "cmpGw", nw: "cmpNw", color: "cm
 export default function CompareImport({ row, customers, onClose, onReplace, onMerge }) {
   const { t } = useI18n();
   const [which, setWhich] = useState(() => {   // start with the saved delivery that is the most alike
+    if (row.split) return 0;
     const score = (e) => compareItems(row.delivery.items, e.items, isAdhesive(e)).filter((p) => p.kind === "same").length;
     return row.saved.reduce((best, e, i) => (score(e) > score(row.saved[best]) ? i : best), 0);
   });
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [merging, setMerging] = useState(false);
-  const file = row.delivery, saved = row.saved[which], adh = isAdhesive(file), fields = FIELDS(adh);
+  const file = row.split ? row.split[which] : row.delivery, saved = row.saved[which], adh = isAdhesive(file), fields = FIELDS(adh);
   const pairs = compareItems(file.items, saved.items, adh);
   const count = (k) => pairs.filter((p) => p.kind === k).length;
   const head = ["date", "buyer", "orderNo"].map((k) => ({ k, differs: String(file[k] || "") !== String(saved[k] || "") }));
@@ -51,7 +52,7 @@ export default function CompareImport({ row, customers, onClose, onReplace, onMe
     );
   };
 
-  if (merging) return <MergeOld saved={saved} file={file} customers={customers} onSave={onMerge} onClose={() => setMerging(false)} />;
+  if (merging) return <MergeOld saved={saved} file={file} customers={customers} onSave={(d) => onMerge(d, which)} onClose={() => setMerging(false)} />;
 
   return (
     <Modal size="max-w-7xl" title={t("cmpTitle")} subtitle={`${file.date} · ${file.orderNo || "—"}`} onClose={onClose}>
@@ -64,6 +65,7 @@ export default function CompareImport({ row, customers, onClose, onReplace, onMe
           <span className="rounded-full bg-[#fecaca] px-2 py-1 text-[#7f1d1d]">{t("cmpOnlySaved")}: {count("onlySaved")}</span></>}
         <label className="ms-auto flex items-center gap-1.5"><input type="checkbox" checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)} />{t("cmpOnlyDiff")}</label>
       </div>
+      {row.level === 1 && <p className="bg-[#fecaca] px-5 py-2 text-sm font-semibold text-[#7f1d1d]">{t("iss_matchUnsure")}</p>}
       <div className="min-h-0 flex-1 overflow-auto bg-[#d6d3d1] p-4">
         <div className="grid min-w-[900px] grid-cols-2 gap-4">{sheet("saved", saved, t("cmpSaved"))}{sheet("file", file, t("cmpFile"))}</div>
       </div>

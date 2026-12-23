@@ -164,7 +164,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
   const up = (k, v) => setD((p) => ({ ...p, [k]: v }));
   const adhesive = isAdhesive(d);
   // Adhesive Film: a note has ONE size / thickness / price and dozens of rolls, so the rolls are shown as a compact list of weights (the full card of every roll is one click away)
-  const sameSpec = ["width", "length", "thickness", "color", "logo", "viscosity", "price"].every((k) => d.items.every((i) => String(i[k] ?? "") === String(d.items[0]?.[k] ?? "")));
+  const sameSpec = ["thickness", "color", "logo", "viscosity", "price"].every((k) => d.items.every((i) => String(i[k] ?? "") === String(d.items[0]?.[k] ?? "")));
   const compact = adhesive && sameSpec && !fullRolls;
   const saved = !!d.createdAt;   // the type of a SAVED delivery can be changed too, but only after a confirmation (the totals change)
   const changeKind = async (v) => {
@@ -265,8 +265,9 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
             <Field label={t("logo")}><LogoField brands={usedBrands} value={common("logo")} mixed={common("logo") === ""} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
             <Field label={t("viscosity")}><Select value={common("viscosity")} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => setAll("viscosity", v)} /></Field>
             <Field label={t("thickness")}><NumInput value={common("thickness")} suffix="mic" placeholder="35" onChange={(v) => setAll("thickness", v)} /></Field>
-            {adhesive && <Field label={t("width")}><NumInput value={common("width")} suffix={t("meter")} onChange={(v) => setAll("width", v)} /></Field>}
-            {adhesive && <Field label={t("length")}><NumInput value={common("length")} suffix={t("meter")} onChange={(v) => setAll("length", v)} /></Field>}
+            {["width", "length", "qty"].map((k) => (
+              <Field key={k} label={t(k)}><NumInput value={common(k)} suffix={k === "qty" ? t("roll") : t("meter")} placeholder={common(k) === "" && d.items.some((i) => num(i[k])) ? t("mixed") : ""} onChange={(v) => setAll(k, v)} /></Field>
+            ))}
             <Field label={adhesive ? t("priceKg") : t("price")}><NumInput value={common("price")} suffix={adhesive ? `${d.currency}/kg` : d.currency} onChange={(v) => setAll("price", v)} /></Field>
           </div>
           <div className="mt-4 border-t border-slate-100 pt-4">
@@ -312,13 +313,15 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
             ? <button type="button" onClick={() => setFullRolls((v) => !v)} className="text-xs font-medium text-sky-700 hover:underline">{fullRolls ? t("rollsCompact") : t("rollsFull")}</button>
             : <p className="text-xs text-amber-700">{t("rollsDiffer")}</p>)}
           {compact && (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="grid grid-cols-[2.5rem_5rem_1fr_1fr_2.25rem] items-center gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <span>#</span><span>{t("qty")}</span><span>{t("grossWeight")}</span><span>{t("netWeight")}</span><span />
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <div className="grid min-w-[38rem] grid-cols-[2.5rem_1fr_1fr_5rem_1fr_1fr_2.25rem] items-center gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <span>#</span><span>{t("width")}</span><span>{t("length")}</span><span>{t("qty")}</span><span>{t("grossWeight")}</span><span>{t("netWeight")}</span><span />
               </div>
               {d.items.map((i, idx) => (
-                <div key={i.id} data-item={i.id} className="grid grid-cols-[2.5rem_5rem_1fr_1fr_2.25rem] items-center gap-2 border-b border-slate-50 px-3 py-1.5 last:border-0">
+                <div key={i.id} data-item={i.id} className="grid min-w-[38rem] grid-cols-[2.5rem_1fr_1fr_5rem_1fr_1fr_2.25rem] items-center gap-2 border-b border-slate-50 px-3 py-1.5 last:border-0">
                   <span className="text-xs text-slate-400">{idx + 1}</span>
+                  <NumInput field="width" value={i.width} onChange={(v) => upItem(i.id, "width", v)} />
+                  <NumInput value={i.length} onChange={(v) => upItem(i.id, "length", v)} />
                   <NumInput value={i.qty} onChange={(v) => upItem(i.id, "qty", v)} />
                   <NumInput field="gw" value={i.gw ?? ""} suffix="kg" onChange={(v) => upItem(i.id, "gw", v)} />
                   <NumInput value={i.nw ?? ""} suffix="kg" onChange={(v) => upItem(i.id, "nw", v)} />
