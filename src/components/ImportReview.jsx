@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ReviewMode from "./ReviewMode";
 import IssueShort from "./IssueShort";
@@ -22,7 +22,7 @@ const BADGE = { ok: "bg-emerald-50 text-emerald-700", review: "bg-amber-50 text-
 const fill = (s, args) => args.reduce((x, a, i) => x.replaceAll(`{${i}}`, String(a)), s);
 
 export default function ImportReview({ built, customers, onSaved, scans = [], uploading = false, step }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { success, error, confirm } = useFeedback();
   const [rows, setRows] = useState(built.rows);
   const [chosen, setChosen] = useState(() => new Set(built.rows.filter((r) => !r.hold && (r.status === "ok" || r.status === "review")).map((r) => r.id)));
@@ -35,6 +35,9 @@ export default function ImportReview({ built, customers, onSaved, scans = [], up
   const [active, setActive] = useState(null);             // delivery shown in the review screen
   const [reviewing, setReviewing] = useState(false);
   const [links, setLinks] = useState({});                 // row id -> { file, page } chosen by hand
+  const [lastPage, setLastPage] = useState({});           // pdf path -> last page looked at (only for showing, never saved)
+  const [table, setTable] = useState(false);              // the detailed table is hidden while there is a PDF
+  const opened = useRef(false);
   const [marks, setMarks] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(CHECK_KEY) || "[]")); } catch { return new Set(); } });
   const signature = (r) => JSON.stringify([r.pages[0], r.delivery.date, r.delivery.buyer, r.delivery.orderNo, r.delivery.items.map((x) => [x.width, x.length, x.qty, x.color, x.logo, x.thickness, x.viscosity, x.nw])]);
   const isChecked = (r) => marks.has(signature(r));
@@ -51,12 +54,17 @@ export default function ImportReview({ built, customers, onSaved, scans = [], up
     return { file: file?.path || "", page: own ? own.page : r.page || "" };
   };
   const setLink = (r, patch) => {
-    setLinks((p) => ({ ...p, [r.id]: { ...linkOf(r), ...patch } }));
+    const next = { ...linkOf(r), ...patch };
+    setLinks((p) => ({ ...p, [r.id]: next }));
+    if (next.page) setLastPage((p) => ({ ...p, [next.file]: next.page }));
     unmark(r);
   };
   const scanOf = (r) => { const l = linkOf(r); return joinScan(l.file, l.page); };
   const withScan = (r, d) => ({ ...d, scanPath: d.scanPath || scanOf(r) });
-  const toCheck = rows.filter((r) => r.status !== "dup");
+  // what the screen shows: the Excel page, else the page chosen by hand, else stay where the person is in the PDF
+  const viewOf = (r) => { const l = linkOf(r); return { file: l.file, page: links[r.id] ? l.page : l.page || lastPage[l.file] || 1 }; };
+  // every delivery of the Excel, already saved ones too, in the order of the PDF
+  const toCheck = [...rows].sort((a, b) => (a.page || Infinity) - (b.page || Infinity) || a.pages[0].localeCompare(b.pages[0], undefined, { numeric: true }));
   const activeRow = toCheck.find((r) => r.id === active) || toCheck[0];
   const checkedN = toCheck.filter(isChecked).length;
   const markChecked = (r) => {
@@ -67,6 +75,12 @@ export default function ImportReview({ built, customers, onSaved, scans = [], up
     if (after) setActive(after.id);
   };
   const openReview = (id) => { setActive(id || (toCheck.find((r) => !isChecked(r)) || toCheck[0])?.id); setReviewing(true); };
+  // as soon as both the Excel and the PDF are there, go straight to the review screen
+  useEffect(() => {
+    if (opened.current || !scans.length || !rows.length) return;
+    opened.current = true;
+    openReview();
+  }, [scans.length]);
   // pages of the PDF that no delivery uses: a note that was skipped by the conversion shows up here
   const gaps = scans.flatMap((s) => {
     const mine = rows.filter((r) => linkOf(r).file === s.path);
@@ -164,6 +178,8 @@ export default function ImportReview({ built, customers, onSaved, scans = [], up
         </div>
       </div>
 
+      {scans.length > 0 && <button type="button" onClick={() => setTable((v) => !v)} className="w-full p-3 text-sm font-semibold text-sky-700">{lang === "zh" ? (table ? "隐藏明细表" : "显示明细表") : table ? "Hide the table" : "Show the table"}</button>}
+      {(!scans.length || table) && <>
       {missEntries.length > 0 && <div className="border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4"><MissingSender entries={missEntries} title={`${t("missImportTitle")} (${missEntries.length})`} hint={t("missImportHint")} /></div>}
 
       <DragScroll axis="x" className="overflow-x-auto">
@@ -176,7 +192,7 @@ export default function ImportReview({ built, customers, onSaved, scans = [], up
             {rows.map((r) => {
               const st = status(r);
               return (
-                <tr key={r.id} onDoubleClick={() => scans.length && r.status !== "dup" && openReview(r.id)} className={st === "saved" ? "opacity-60" : ""}>
+                <tr key={r.id} onDoubleClick={() => scans.length && openReview(r.id)} className={st === "saved" ? "opacity-60" : ""}>
                   <td className={td}><input type="checkbox" disabled={!selectable(r)} checked={chosen.has(r.id)} onChange={() => toggle(r.id)} /></td>
                   <td className={`${td} whitespace-nowrap`}>{scans.length > 0 && isChecked(r) && <span className="me-1 font-bold text-emerald-600">✓</span>}{r.delivery.date}</td>
                   <td className={td}>{r.delivery.buyer || "—"}{r.kg != null && <span className="ms-2 rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 inline-block whitespace-nowrap">{t("adhShort")}</span>}</td>
@@ -196,14 +212,21 @@ export default function ImportReview({ built, customers, onSaved, scans = [], up
           </tbody>
         </table>
       </DragScroll>
+      </>}
 
       {reviewing && activeRow && (
-        <ReviewMode rows={toCheck} activeId={activeRow.id} onActive={setActive} checked={isChecked} onMatch={markChecked} onEdit={setEditing} onClose={() => (editing ? setEditing(null) : setReviewing(false))}
-          scan={scanOf(activeRow)} link={linkOf(activeRow)} onLink={(patch) => setLink(activeRow, patch)} scans={scans} gaps={gaps}
-          saveCount={reviewed.length} onSave={() => saveMany(reviewed)} saving={saving || uploading} paused={!!editing} state={state} />
+        <ReviewMode rows={toCheck} activeId={activeRow.id} onActive={setActive} checked={isChecked} onMatch={markChecked} onEdit={setEditing}
+          onClose={() => (editing ? setEditing(null) : comparing ? setComparing(null) : setReviewing(false))}
+          scan={joinScan(viewOf(activeRow).file, viewOf(activeRow).page)} link={viewOf(activeRow)} onLink={(patch) => setLink(activeRow, patch)} scans={scans} gaps={gaps}
+          saveCount={reviewed.length} onSave={() => saveMany(reviewed)} saving={saving || uploading} paused={!!editing || !!comparing} state={state}
+          onCompare={setComparing} chosen={chosen} onChoose={toggle} />
       )}
 
-      {comparing && <CompareImport row={comparing} customers={customers} onMerge={saveMerged} onClose={() => setComparing(null)} onReplace={comparing.replace ? () => { const r = comparing; setComparing(null); replaceRow(r); } : null} />}
+      {comparing && createPortal(
+        <div className="relative z-[56]">
+          <CompareImport row={comparing} customers={customers} onMerge={saveMerged} onClose={() => setComparing(null)} onReplace={comparing.replace ? () => { const r = comparing; setComparing(null); replaceRow(r); } : null} />
+        </div>, document.body
+      )}
 
       {editing && createPortal(
         <div className="relative z-[56]">
