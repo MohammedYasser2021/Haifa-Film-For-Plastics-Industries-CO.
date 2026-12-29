@@ -1,4 +1,4 @@
-import { num, CURRENCIES, logoBase, logoBrand, makeLogo, deliveryCode } from "./utils";
+import { num, CURRENCIES, logoBase, logoBrand, makeLogo, deliveryCode, normColor } from "./utils";
 import { hasChinese, toEnglish } from "./translate";
 
 // Reads a filled "Missing info" Excel file (Mr. Fu or Siham / Bessie) and works out what to change. Nothing is saved here.
@@ -30,7 +30,7 @@ export async function translateRows(rows) {
     for (const field of ["order", "color", "logo", "brand", "viscosity", "thickness"]) {
       const raw = row[field];
       if (!raw || !hasChinese(raw)) continue;
-      if (field !== "brand" && field !== "order" && PARSE[field](raw)) continue;   // a known word: no service needed
+      if (field !== "brand" && field !== "order" && (WORDS[field] ? word(field, raw) : PARSE[field](raw))) continue;   // a known word: no service needed
       const en = await toEnglish(raw);
       if (en) { row[field] = en; row.original = { ...row.original, [field]: raw }; }
     }
@@ -60,7 +60,7 @@ const word = (field, v) => {
 };
 const PARSE = {
   order: (v) => tidy(v).toUpperCase(),
-  color: (v) => word("color", v),
+  color: (v) => word("color", v) || (/\p{L}/u.test(v) && !hasChinese(v) ? normColor(tidy(v)) : undefined),   // any other colour is kept as written
   logo: (v) => word("logo", v),
   brand: (v) => tidy(v).replace(/\s+/g, " "),
   viscosity: (v) => word("viscosity", v),

@@ -6,7 +6,8 @@ import { useFeedback } from "./Feedback";
 import { fill } from "../lib/production";
 import CustomerPicker from "./CustomerPicker";
 import { Spinner } from "./Spinner";
-import { COLORS, LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, logoBrand, logoFull, makeLogo, isOther, otherLabel, isAdhesive, isRealDate } from "../lib/utils";
+import ColorInput from "./ColorInput";
+import { LOGOS, VISCOSITY_OPTIONS, CURRENCIES, SUPPLIER, emptyItem, itemSqm, itemTotal, totals, plain, money, num, logoBase, logoBrand, logoFull, makeLogo, isOther, otherLabel, isAdhesive, isRealDate } from "../lib/utils";
 import ScanPane from "./ScanPane";
 import { parseQuickLines, parseWeights } from "../lib/checks";
 
@@ -261,7 +262,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
           <h3 className="text-sm font-semibold text-slate-700">{t("allRowsTitle")}</h3>
           <p className="mb-3 mt-1 text-xs text-slate-400">{t("allRowsHint")}</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label={t("color")}><Select value={common("color")} options={common("color") === "" ? ["", ...COLORS] : COLORS} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("color", v)} /></Field>
+            <Field label={t("color")}><ColorInput className={base} label={t("color")} value={common("color")} placeholder={d.items.every((i) => i.color === d.items[0]?.color) ? "" : t("mixed")} render={o} onChange={(v) => setAll("color", v)} /></Field>
             <Field label={t("logo")}><LogoField brands={usedBrands} value={common("logo")} mixed={common("logo") === ""} render={(x) => (x ? o(x) : t("mixed"))} onChange={(v) => setAll("logo", v)} /></Field>
             <Field label={t("viscosity")}><Select value={common("viscosity")} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => setAll("viscosity", v)} /></Field>
             <Field label={t("thickness")}><NumInput value={common("thickness")} suffix="mic" placeholder="35" onChange={(v) => setAll("thickness", v)} /></Field>
@@ -337,7 +338,7 @@ export default function DeliveryForm({ initial, onSave, onCancel, customers = []
                 {d.items.length > 1 && <button onClick={() => delItem(i.id)} className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button>}
               </div>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Field label={t("color")}><Select value={i.color} options={COLORS} render={o} onChange={(v) => upItem(i.id, "color", v)} /></Field>
+                <Field label={t("color")}><ColorInput className={base} label={t("color")} value={i.color} render={o} onChange={(v) => upItem(i.id, "color", v)} /></Field>
                 <Field label={t("logo")}><LogoField brands={usedBrands} value={i.logo} render={o} onChange={(v) => upItem(i.id, "logo", v)} /></Field>
                 <Field label={t("viscosity")}><Select value={i.viscosity} options={VISCOSITY_OPTIONS} render={(x) => (x ? o(x) : "—")} onChange={(v) => upItem(i.id, "viscosity", v)} /></Field>
                 <Field label={t("thickness")}><NumInput value={i.thickness} suffix="mic" placeholder="35" onChange={(v) => upItem(i.id, "thickness", v)} /></Field>

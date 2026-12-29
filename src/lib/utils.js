@@ -1,7 +1,16 @@
 export const SUPPLIER = "Haifa Film for Plastic Industries Co";
 export const COLORS = ["Clear", "Milky White", "B & W", "Blue"];
 // the colour used to be called "Clear White" (it is NOT white - "Milky White" is the white one): old saved / imported values are read as "Clear"
-export const normColor = (c) => (/^\s*clear[\s-]*white\s*$/i.test(String(c ?? "")) ? "Clear" : c);
+// COLORS are only the SUGGESTIONS: any other colour can be typed and is saved as written.
+// The known spellings (English / Chinese) are still read as the four standard names, so filters and reports do not split them.
+const colorKey = (c) => c.toLowerCase().replace(/[\s_\-/&+.]+/g, "");
+const COLOR_ALIASES = { clearwhite: "Clear", transparent: "Clear", milkwhite: "Milky White", blackwhite: "B & W", blackandwhite: "B & W", "透明": "Clear", "乳白": "Milky White", "黑白": "B & W", "蓝": "Blue" };
+export const normColor = (c) => {
+  if (typeof c !== "string") return c;
+  const s = c.replace(/\s+/g, " ").trim();
+  const k = colorKey(s);
+  return COLORS.find((x) => colorKey(x) === k) || COLOR_ALIASES[k.replace(/(色膜|色|膜)$/, "")] || s;
+};
 export const LOGOS = ["No Logo", "Logo"];
 export const VISCOSITIES = ["Low", "M", "H", "SH", "SSH"];
 export const VISCOSITY_OPTIONS = ["", ...VISCOSITIES];   // "" = nothing written on the delivery note (left empty in the monthly sheet)

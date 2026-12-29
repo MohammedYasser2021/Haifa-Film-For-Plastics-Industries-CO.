@@ -7,7 +7,8 @@ import { Spinner } from "./Spinner";
 import { useFeedback } from "./Feedback";
 import { useI18n } from "../lib/i18n";
 import { value } from "../lib/compare";
-import { COLORS, CURRENCIES, VISCOSITY_OPTIONS, logoBase, logoBrand, totals, isAdhesive } from "../lib/utils";
+import ColorInput from "./ColorInput";
+import { CURRENCIES, VISCOSITY_OPTIONS, logoBase, logoBrand, totals, isAdhesive } from "../lib/utils";
 import { FIELDS, startMerge, setField, fileValue, canTake, takeField, takeColumn, bulkLines, takeBrands, brandLines, addLine, removeLine, restoreLine, isValid, mergedDelivery } from "../lib/merge";
 
 const HEAD = { size: "cmpSize", qty: "qty", gw: "cmpGw", nw: "cmpNw", color: "cmpColor", logo: "cmpLogo", viscosity: "cmpVisc", thickness: "cmpThick", price: "cmpPrice" };
@@ -61,7 +62,7 @@ export default function MergeOld({ saved, file, customers = [], onSave, onClose 
     const i = l.old, set = (k, v) => change((p) => setField(p, l.key, k, v));
     const num = (k) => <input type="number" min="0" step="any" aria-label={t(HEAD[f])} className={input} value={i[k] ?? ""} onWheel={(e) => e.currentTarget.blur()} onChange={(e) => set(k, e.target.value)} />;
     if (f === "size") return <div className="flex items-center gap-1">{num("width")}<span>×</span>{num("length")}</div>;
-    if (f === "color") return <select className={input} value={i.color || ""} onChange={(e) => set("color", e.target.value)}>{[...new Set([i.color || "", ...COLORS])].map((x) => <option key={x} value={x}>{x ? o(x) : "—"}</option>)}</select>;
+    if (f === "color") return <ColorInput className={input} value={i.color} render={o} onChange={(v) => set("color", v)} />;
     if (f === "viscosity") return <select className={input} value={i.viscosity || ""} onChange={(e) => set("viscosity", e.target.value)}>{VISCOSITY_OPTIONS.map((x) => <option key={x} value={x}>{x ? o(x) : "—"}</option>)}</select>;
     if (f === "logo") {
       const on = logoBase(i.logo) === "Logo";

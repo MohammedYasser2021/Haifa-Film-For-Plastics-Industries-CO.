@@ -7,7 +7,8 @@ import { MissChips } from "./MissingSender";
 import { fetchRequests, answerRequest, setRequestStatus, deleteRequest } from "../lib/requestsApi";
 import { applyAnswers, rowsText } from "../lib/missing";
 import { saveDelivery } from "../lib/api";
-import { COLORS, VISCOSITIES, dateText } from "../lib/utils";
+import ColorInput from "./ColorInput";
+import { VISCOSITIES, dateText } from "../lib/utils";
 
 // loads the requests (again when the window gets the focus and every minute: the factory answers while the page is open)
 export function useRequests() {
@@ -44,7 +45,7 @@ function AnswerForm({ req, onDone }) {
   return (
     <div className="mt-3 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
       {has("order") && <label className="text-xs font-medium text-slate-500">{t("miss_order")}<input dir="ltr" className={inp} placeholder={t("reqOrderPh")} value={a.order || ""} onChange={set("order")} /></label>}
-      {has("color") && <label className="text-xs font-medium text-slate-500">{t("miss_color")}{lines("color")}<select className={inp} value={a.color || ""} onChange={set("color")}><option value="">{t("reqPick")}</option>{COLORS.map((c) => <option key={c} value={c}>{o(c)}</option>)}</select></label>}
+      {has("color") && <label className="text-xs font-medium text-slate-500">{t("miss_color")}{lines("color")}<ColorInput className={inp} value={a.color} placeholder={t("reqPick")} render={o} onChange={(v) => set("color")({ target: { value: v } })} /></label>}
       {has("logo") && <label className="text-xs font-medium text-slate-500">{t("miss_logo")}{lines("logo")}<select className={inp} value={a.logo || ""} onChange={set("logo")}><option value="">{t("reqPick")}</option>{["No Logo", "Logo"].map((c) => <option key={c} value={c}>{o(c)}</option>)}</select></label>}
       {showBrand && <label className="text-xs font-medium text-slate-500">{t("miss_brand")}{lines("brand")}<input className={inp} placeholder={t("reqBrandPh")} value={a.brand || ""} onChange={set("brand")} /></label>}
       {has("viscosity") && <label className="text-xs font-medium text-slate-500">{t("miss_viscosity")}{lines("viscosity")}<select className={inp} value={a.viscosity || ""} onChange={set("viscosity")}><option value="">{t("reqPick")}</option>{VISCOSITIES.map((c) => <option key={c} value={c}>{o(c)}</option>)}</select></label>}

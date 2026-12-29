@@ -1,12 +1,15 @@
 // Decides which SAVED delivery is the same paper as a delivery read from a file.
 // level 3 = sure, 2 = probably (the person checks), 1 = doubtful (only the header looks alike), 0 = not the same.
-import { isAdhesive } from "./utils";
+import { isAdhesive, logoBrand } from "./utils";
 import { parseInvoice } from "./invoice";
 
 const n = (v) => Math.round((parseFloat(v) || 0) * 10000) / 10000;
 const txt = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 // the delivery note number(s) printed on the paper ("0055 + 0059" -> 55, 59)
 const noteNos = (d) => String(d.invoice ?? parseInvoice(d.notes)).split("+").map((p) => p.trim().replace(/^0+(?=\d)/, "")).filter(Boolean);
+// the print / logo names of a delivery, only when EVERY row has one
+const brands = (d) => { const b = d.items.map((i) => txt(logoBrand(i.logo))); return b.length && b.every(Boolean) ? new Set(b) : null; };
+const brandClash = (a, b) => { const x = brands(a), y = brands(b); return !!x && !!y && ![...x].some((v) => y.has(v)); };
 const rowKey = (i, adh) => (adh ? `${n(i.nw)}|${n(i.gw)}` : `${n(i.width)}|${n(i.length)}|${n(i.qty)}`);
 // share of identical rows (each saved row is used once), measured on the longer of the two
 export const overlap = (a, b) => {
@@ -61,9 +64,10 @@ export function rate(file, saved) {
   const days = Math.abs(Date.parse(file.date) - Date.parse(saved.date)) / 86400000;
   const date = days === 0;
   let level = 0;
+  // One order number is delivered many times, so order + customer alone proves nothing: the ROWS must be alike.
   if (rows === 1 && cust && date && (order || (!a && !b))) level = 3;
-  else if ((cust && rows >= 0.5 && ((order && days <= 31) || (date && !clash))) || (rows === 1 && order && date)) level = 2;
-  else if ((order && (cust || date)) || (cust && date && rows > 0) || (cust && rows === 1 && days <= 3)) level = 1;
+  else if ((cust && rows >= 0.5 && date && !clash) || (cust && order && rows >= 0.8 && days <= 31) || (rows === 1 && order && date)) level = 2;
+  else if ((date && rows > 0 && (cust || order)) || (cust && rows === 1 && (order || days <= 3))) level = 1;
   // Adhesive Film: another thickness usually means another note of the same order and day
   const th = (d) => n(d.items[0]?.thickness);
   if (isAdhesive(file) && th(file) && th(saved) && th(file) !== th(saved)) level = Math.min(level, 1);
@@ -75,6 +79,8 @@ export function rate(file, saved) {
     if (!number) level = rows === 1 && cust && date ? 2 : 0;   // everything else is equal: one of the two numbers may be misread
     else if (cust || date) level = rows === 1 && cust && date ? 3 : 2;
   }
+  // another print name on every row = another product (e.g. "Delemar 1616 grey" / "Delemar 1605 grey"), even under one note number
+  if (brandClash(file, saved)) level = rows === 1 && cust && date ? Math.min(level, 1) : 0;
   return { level, score: (number ? 10000 : 0) + level * 1000 + rows * 100 + (order ? 8 : 0) + (cust ? 4 : 0) + (date ? 2 : 0) };
 }
 

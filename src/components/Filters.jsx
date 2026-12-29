@@ -160,7 +160,7 @@ export default function Filters({ value, onChange, customers = [], list = [] }) 
             <Label text={t("from")}><input type="date" className={inp} value={value.from} onChange={set("from")} /></Label>
             <Label text={t("to")}><input type="date" className={inp} value={value.to} onChange={set("to")} /></Label>
             <Label text={t("currency")}><select className={inp} value={value.currency} onChange={set("currency")}><option value="">{t("all")}</option>{CURRENCIES.map((x) => <option key={x} value={x}>{c(x)}</option>)}</select></Label>
-            <Label text={t("color")}><select className={inp} value={value.color} onChange={set("color")}><option value="">{t("all")}</option>{COLORS.map((x) => <option key={x} value={x}>{o(x)}</option>)}</select></Label>
+            <Label text={t("color")}><select className={inp} value={value.color} onChange={set("color")}><option value="">{t("all")}</option>{[...new Set([...COLORS, ...list.flatMap((d) => d.items.map((i) => i.color)), value.color].filter(Boolean))].map((x) => <option key={x} value={x}>{o(x)}</option>)}</select></Label>
           </div>
           <div>
             <p className="text-sm font-semibold text-slate-700">{t("advanced")}</p>

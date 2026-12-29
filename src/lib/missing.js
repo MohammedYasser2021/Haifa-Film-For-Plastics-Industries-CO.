@@ -1,4 +1,4 @@
-import { num, optText, COLORS, VISCOSITIES, logoBase, logoBrand, makeLogo, dateText, itemSqm, totals } from "./utils";
+import { num, optText, normColor, VISCOSITIES, logoBase, logoBrand, makeLogo, dateText, itemSqm, totals } from "./utils";
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // "What is missing on this delivery note?"  +  the message that asks the factory (Mr. Fu) for it.
@@ -130,8 +130,9 @@ export function applyAnswers(d, missing, a) {
   const set = (it, k, v) => { if (it[k] === v) return false; it[k] = v; return true; };
 
   const order = String(a.order || "").trim().toUpperCase();
+  const color = normColor(String(a.color || ""));
   if (order && missing.some((m) => m.field === "order")) { next.orderNo = order; changed++; }
-  if (COLORS.includes(a.color)) each("color", (it) => set(it, "color", a.color));
+  if (color) each("color", (it) => set(it, "color", color));
   if (VISCOSITIES.includes(a.viscosity)) each("viscosity", (it) => set(it, "viscosity", a.viscosity));
   if (num(a.thickness) > 0) each("thickness", (it) => set(it, "thickness", String(num(a.thickness))));
 
@@ -141,7 +142,7 @@ export function applyAnswers(d, missing, a) {
   if (brand && a.logo !== "No Logo") each("brand", (it) => (logoBase(it.logo) === "Logo" ? set(it, "logo", makeLogo("Logo", brand)) : false));
   if (next.unk) {   // what was answered is not "unknown" any more
     const u = { ...next.unk };
-    if (COLORS.includes(a.color)) delete u.color;
+    if (color) delete u.color;
     if (a.logo === "Logo" || a.logo === "No Logo") delete u.logo;
     next.unk = Object.keys(u).length ? u : null;
   }

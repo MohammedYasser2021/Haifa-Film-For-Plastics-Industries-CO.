@@ -98,8 +98,9 @@ export function buildExcelRows(records, { customers, existing, source }) {
     const flags = [];   // per row: what the note did not say (-> the "missing information" list / the message to the factory)
     const items = recs.map((r) => {
       const miss = new Set(); flags.push(miss);
-      const color = COLORS.find((c) => norm(c) === norm(normColor(r.color))) || "";
+      const color = normColor(r.color);   // any colour is accepted as written
       if (!color) { add("noColor", "warn", r.line); miss.add("color"); }
+      else if (!COLORS.includes(color) && !issues.some((i) => i.code === "newColor" && i.args[1] === color)) add("newColor", "warn", r.line, color);   // shown once, so a typo is noticed before Save
       const visc = VISCOSITIES.find((v) => v.toLowerCase() === r.viscosity.toLowerCase()) || "";
       if (!visc) miss.add("viscosity");
       if (r.viscosity && !visc) add("badViscosity", "warn", r.line, r.viscosity);   // written but unknown: it used to vanish silently

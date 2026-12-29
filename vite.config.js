@@ -8,4 +8,7 @@ export default defineConfig({
   css: {
     postcss: './postcss.config.js', // Make sure this points to the right config
   },
+  server: {
+    watch: { ignored: ["**/wa-server/**"] },
+  },
 })
