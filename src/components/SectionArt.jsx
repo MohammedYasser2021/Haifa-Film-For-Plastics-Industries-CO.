@@ -336,7 +336,7 @@ export function AbbreviationsArt({ className }) {
   );
 }
 
-export const ART = { abbreviations: AbbreviationsArt, blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, missing: MissingArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, contacts: ContactsArt, files: FilesArt, import: ImportArt, users: UsersArt, backup: BackupArt };
+export const ART = { marketing: SalesArt, abbreviations: AbbreviationsArt, blow: BlowArt, print: PrintArt, coat: CoatArt, deliveries: DeliveryArt, missing: MissingArt, reports: ReportsArt, sales: SalesArt, customers: CustomersArt, contacts: ContactsArt, files: FilesArt, import: ImportArt, users: UsersArt, backup: BackupArt };
 const ACCENT = { abbreviations: "#f472b6", blow: "#38bdf8", print: "#f2b01e", coat: "#34d399", deliveries: "#1e88d0", missing: "#f59e0b", reports: "#a78bfa", sales: "#f2b01e", customers: "#38bdf8", contacts: "#f472b6", files: "#34d399", import: "#34d399", users: "#f2b01e", backup: "#38bdf8" };
 
 // Header of every page: title + subtitle (+ action buttons) on one side, the animated machine / scene of the section on the other.

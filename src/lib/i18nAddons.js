@@ -1,6 +1,7 @@
 // Texts of the Abbreviations page and of the Adhesive Film delivery type (kept apart from the older dictionaries).
 export const addons = {
   en: {
+    navMarketing: "Marketing", marketingSub: "Product catalogue to send to new customers",
     // ---- Adhesive Film (Deliveries) ----
     deliveryType: "Delivery type", typeRegular: "Regular (priced per m²)", typeAdhesive: "Adhesive Film (priced per net kg)",
     typeAdhesiveHint: "Adhesive Film is priced on the NET WEIGHT (kg) x the unit price per kg, not on the area. Enter the gross and net weight of every row.",
@@ -19,6 +20,7 @@ export const addons = {
     ab_chinesePh: "e.g. 黑白膜", ab_englishPh: "e.g. B&W",
   },
   zh: {
+    navMarketing: "市场推广", marketingSub: "发给新客户的产品目录",
     deliveryType: "发货类型", typeRegular: "普通（按平方米计价）", typeAdhesive: "高分子膜 Adhesive Film（按净重计价）",
     typeAdhesiveHint: "Adhesive Film 按净重(kg) x 每公斤单价计价，而不是按面积。请填写每行的毛重和净重。",
     typeLocked: "已保存发货单的类型不能更改，请复制后创建另一种类型。",
