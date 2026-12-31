@@ -4,17 +4,17 @@ import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import ColorInput from "./ColorInput";
 import { supabase } from "../lib/supabase";
-import { quoteFile } from "../lib/quoteDraw";
+import { quoteFile, charges, FREE_SQM } from "../lib/quoteDraw";
 import { waNumber } from "../lib/catalog";
 import { field, input, card } from "../lib/quote";
 import { CURRENCIES, VISCOSITY_OPTIONS, emptyDelivery, emptyItem, logoBase, logoBrand, makeLogo, totals, money, specText } from "../lib/utils";
 
 const T = {
-  en: { preview: "Preview", valid: "Valid (days)", lead: "Customer from My leads", none: "— type the name —", buyer: "Buyer", phone: "Customer WhatsApp", no: "Quotation No.", date: "Date", kind: "Type", regular: "Regular (per sqm)", adh: "Adhesive Film (per kg)", currency: "Currency", pdfLang: "PDF language", color: "Color", logo: "Printing", printed: "Printed", plain: "Not printed", brand: "Printed name", viscosity: "Viscosity", thickness: "Thickness (mic)", width: "Width (m)", length: "M / Roll", qty: "Rolls", gw: "Gross kg", nw: "Net kg", price: "Unit price", add: "Add row", notes: "Notes (shown on the PDF)", total: "Total", ask: "Ask Seham for the price", send: "Send to customer's WhatsApp", share: "Share PDF", download: "Download PDF", attach: "The PDF was downloaded. Attach it in the chat that opened.", need: "To create the PDF fill in the buyer, sizes, quantities and prices.", saved: "The draft is saved on this device while you wait for the price.", reset: "New quotation", fail: "Could not create the PDF", notSaved: "The quotation was not counted. Run supabase-leads.sql again." },
-  zh: { preview: "预览", valid: "有效期（天）", lead: "从意向客户选择", none: "— 手动输入 —", buyer: "买家", phone: "客户 WhatsApp", no: "报价单号", date: "日期", kind: "类型", regular: "普通（按平方米）", adh: "胶膜（按公斤）", currency: "币种", pdfLang: "PDF 语言", color: "颜色", logo: "印刷", printed: "有印刷", plain: "无印刷", brand: "印刷内容", viscosity: "粘度", thickness: "厚度 (微米)", width: "宽度 (米)", length: "米/卷", qty: "卷数", gw: "毛重 kg", nw: "净重 kg", price: "单价", add: "添加一行", notes: "备注（显示在 PDF 上）", total: "总计", ask: "向 Seham 询价", send: "发送到客户 WhatsApp", share: "分享 PDF", download: "下载 PDF", attach: "PDF 已下载，请在打开的聊天中添加附件。", need: "请填写买家、尺寸、数量和单价。", saved: "等待价格时，草稿保存在本设备。", reset: "新报价单", fail: "PDF 生成失败", notSaved: "报价次数未记录，请重新运行 supabase-leads.sql。" },
+  en: { preview: "Preview", valid: "Valid (days)", lead: "Customer from My leads", none: "— type the name —", buyer: "Buyer", phone: "Customer WhatsApp", no: "Quotation No.", date: "Date", kind: "Type", regular: "Regular (per sqm)", adh: "Adhesive Film (per kg)", currency: "Currency", pdfLang: "PDF language", color: "Color", logo: "Printing", printed: "Printed", plain: "Not printed", brand: "Printed name", viscosity: "Viscosity", thickness: "Thickness (mic)", width: "Width (m)", length: "M / Roll", qty: "Rolls", gw: "Gross kg", nw: "Net kg", price: "Unit price", ship: "Shipping cost", goods: "Goods", shipping: "Shipping", cylColors: "Cylinder colors", cylPrice: "Price per color", cyl: "Cylinders", free: "Free (300,000 m² or more)", area: "Total m²", add: "Add row", notes: "Notes (shown on the PDF)", total: "Total", ask: "Ask Seham for the price", send: "Send to customer's WhatsApp", share: "Share PDF", download: "Download PDF", attach: "The PDF was downloaded. Attach it in the chat that opened.", need: "To create the PDF fill in the buyer, sizes, quantities and prices.", saved: "The draft is saved on this device while you wait for the price.", reset: "New quotation", fail: "Could not create the PDF", notSaved: "The quotation was not counted. Run supabase-leads.sql again." },
+  zh: { preview: "预览", valid: "有效期（天）", lead: "从意向客户选择", none: "— 手动输入 —", buyer: "买家", phone: "客户 WhatsApp", no: "报价单号", date: "日期", kind: "类型", regular: "普通（按平方米）", adh: "胶膜（按公斤）", currency: "币种", pdfLang: "PDF 语言", color: "颜色", logo: "印刷", printed: "有印刷", plain: "无印刷", brand: "印刷内容", viscosity: "粘度", thickness: "厚度 (微米)", width: "宽度 (米)", length: "米/卷", qty: "卷数", gw: "毛重 kg", nw: "净重 kg", price: "单价", ship: "运费", goods: "货款", shipping: "运费", cylColors: "版辊颜色数", cylPrice: "每色价格", cyl: "版辊费", free: "免费（300,000 平方米以上）", area: "总平方米", add: "添加一行", notes: "备注（显示在 PDF 上）", total: "总计", ask: "向 Seham 询价", send: "发送到客户 WhatsApp", share: "分享 PDF", download: "下载 PDF", attach: "PDF 已下载，请在打开的聊天中添加附件。", need: "请填写买家、尺寸、数量和单价。", saved: "等待价格时，草稿保存在本设备。", reset: "新报价单", fail: "PDF 生成失败", notSaved: "报价次数未记录，请重新运行 supabase-leads.sql。" },
 };
 const KEY = "quote_draft";
-const fresh = () => ({ ...emptyDelivery(), orderNo: `Q-${Date.now().toString().slice(-6)}`, phone: "", leadId: "", pdfLang: "en", valid: "7" });
+const fresh = () => ({ ...emptyDelivery(), orderNo: `Q-${Date.now().toString().slice(-6)}`, phone: "", leadId: "", pdfLang: "en", valid: "7", shipping: "", cylColors: "", cylPrice: "275" });
 const stored = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const fromLead = (d, r) => ({ ...d, leadId: r?.id || "", buyer: r?.name || "", phone: r?.phone || "" });
 const btn = "flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold disabled:opacity-40";
@@ -34,6 +34,7 @@ export default function QuoteBuilder({ start }) {
   const setKind = (kind) => setD((p) => ({ ...p, kind, items: p.items.map((i) => ({ ...i, adh: kind === "adhesive" })) }));
   const filled = d.items.every((i) => +i.width > 0 && +i.length > 0 && +i.qty > 0 && (!adh || +i.nw > 0));
   const ready = d.buyer.trim() && d.date && filled && d.items.every((i) => +i.price > 0);
+  const c = charges(d);
   const nums = ["thickness", "width", "length", "qty", ...(adh ? ["gw", "nw"] : []), "price"];
 
   const text = (k, props) => <label className={field}>{x[k === "orderNo" ? "no" : k]}<input className={input} value={d[k]} onChange={(e) => up(k, e.target.value)} {...props} /></label>;
@@ -97,8 +98,12 @@ export default function QuoteBuilder({ start }) {
       <button onClick={() => up("items", [...d.items, { ...d.items.at(-1), id: emptyItem().id, width: "", length: "", qty: "", gw: "", nw: "" }])} className={`${btn} w-full border-2 border-dashed border-sky-300 text-sky-700`}><Plus size={17} />{x.add}</button>
 
       <section className={`${card} space-y-4`}>
-        <div className="grid gap-4 sm:grid-cols-4"><div className="sm:col-span-3">{text("notes")}</div>{text("valid", { type: "number" })}</div>
-        <p className="text-2xl font-extrabold text-slate-900">{x.total}: {money(totals(d).total)} {d.currency}</p>
+        <div className="grid items-end gap-4 sm:grid-cols-4"><div className="sm:col-span-2">{text("notes")}</div>{text("valid", { type: "number" })}<label className={field}>{x.ship}<input className={input} type="number" min="0" step="any" value={d.shipping ?? ""} onWheel={(e) => e.currentTarget.blur()} onChange={(e) => up("shipping", e.target.value)} /></label></div>
+        <div className="grid items-end gap-4 sm:grid-cols-4">
+          {["cylColors", "cylPrice"].map((k) => <label key={k} className={field}>{x[k]}<input className={input} type="number" min="0" step={k === "cylColors" ? "1" : "any"} value={d[k] ?? (k === "cylPrice" ? "275" : "")} onWheel={(e) => e.currentTarget.blur()} onChange={(e) => up(k, e.target.value)} /></label>)}
+        </div>
+        <p className="text-sm text-slate-600">{x.area}: {money(c.sqm)} · {x.goods}: {money(totals(d).total)} {d.currency}{c.colors > 0 && ` · ${x.cyl}: ${c.sqm >= FREE_SQM ? x.free : `${money(c.cyl)} ${d.currency}`}`}{c.ship > 0 && ` · ${x.shipping}: ${money(c.ship)} ${d.currency}`}</p>
+        <p className="text-2xl font-extrabold text-slate-900">{x.total}: {money(c.total)} {d.currency}</p>
         <p className="text-sm text-slate-500">{ready ? x.saved : `${x.need} ${x.saved}`}</p>
         <div className="flex flex-wrap gap-2">
           <button disabled={!d.buyer.trim()} onClick={askPrice} className={`${btn} bg-amber-400 text-slate-900`}><HelpCircle size={17} />{x.ask}</button>
