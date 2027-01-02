@@ -147,15 +147,102 @@ export function sampleProductionEntries(year = new Date().getFullYear()) {
   return [
     { ...base, id: "sample-blow", stage: "blow", date: iso(year, 1, 5), mats: { hdpe: 500, lldpe: 300, whiteMB: 20 },
       lines: [{ plan: "PL-001", type: COLORS[0], spec, rolls: 2, weight: 270, meters: 6000, waste: "" }, { plan: "PL-002", type: COLORS[1], spec, rolls: 3, weight: 400, meters: 9000, waste: "120 trial" }] },
-    { ...base, id: "sample-print", stage: "print", date: iso(year, 1, 5), mats: { waterInk: 12, thinner: 4 },
-      lines: [{ rawType: COLORS[0], rawSpec: spec, rawMeters: 6000, outType: `${COLORS[0]} Logo`, outSpec: spec, outMeters: 5800, customer: SAMPLE_CUSTOMER, waste: "200 start-up", note: "" }] },
-    { ...base, id: "sample-coat", stage: "coat", date: iso(year, 1, 5), mats: { glue105: 60, glue108: 20, xlink: 3, mesh: "200" },
-      lines: [{ rawType: COLORS[0], rawSpec: spec, rawMeters: 6000, outType: COLORS[0], outSpec: spec, outMeters: 5900, tubes: 2, customer: SAMPLE_CUSTOMER, waste: "100 trial" }] },
+    // printing: one row per paper row, ticks stay ticks, customer repeated, footer notes in the remarks of the day's first row
+    { ...base, id: "sample-print", stage: "print", date: iso(year, 1, 5),
+      mats: { waterGlue: 7301, _sheet: [{ i: 0, v: { waterGlue: 7301, waterInk: true, methanol: true } }] },
+      lines: [
+        { rawType: "黑白膜原膜", rawSpec: "1260*2*12000", outSpec: "1270*4*6000", outMeters: 1, customer: SAMPLE_CUSTOMER, note: "胶水180KG 余15KG；甲醇75KG" },
+        { rawType: "复合", rawSpec: "1270*1.6*10400", outSpec: "1270*4*5500", outMeters: 2, customer: SAMPLE_CUSTOMER, note: "油墨：红黑" },
+        { rawType: "黑白膜原膜", rawSpec: "1260*2*3800", customer: SAMPLE_CUSTOMER },
+      ] },
+    // coating: shows how a handwritten sheet is typed: one row per roll with the FULL spec, group total + tubes on the first row of the group
+    { ...base, id: "sample-coat", stage: "coat", date: iso(year, 1, 5),
+      mats: { glue108: 80, xlink: 400, mesh: "50", _rows: [{ i: 0, glue108: 40, xlink: 200, mesh: "50" }, { i: 1, glue108: 40, xlink: 200 }] },
+      lines: [
+        { rawType: "黑白logo", rawSpec: "1270*4.2", outType: "黑白logo", outSpec: "1240*4.2*800", outMeters: 2100, tubes: 3, customer: SAMPLE_CUSTOMER },
+        { outSpec: "1240*4.2*800" },
+        { outSpec: "1240*4.2*500" },
+      ] },
   ];
 }
+// The sentences the person types to Claude together with the scanned PDF and this file.
+const prompt = (stage, sheet) => `مرفق PDF ورق ${stage} وملف الـ sample بتاع السيستم. اقرا شيت Claude Rules كله الأول (القواعد العامة وقواعد ${stage})، ونفذ كل اللي فيه بالظبط، واعملي ملف import جديد في شيت ${sheet} من كل صفحات الـ PDF من غير ما تنسى أي صف أو صفحة، وراجعه قبل ما تبعته. سنة الورق: ____`;
+export const PRODUCTION_PROMPTS = [["Coating 涂布", prompt("الكوتنج", "涂布投产")], ["Printing 印刷", prompt("الطباعة", "印刷投产")]];
+
+// Rules for the AI that converts the handwritten production sheets. Same idea as CLAUDE_RULES of the deliveries:
+// they travel inside the sample file (sheet "Claude Rules"); the importer ignores that sheet.
+export const COMMON_RULES = [
+  ["G1. Method", "Read ALL pages of the PDF before writing anything. Render them at high resolution (200 dpi or more) and zoom into the handwriting. Identify the stage from the page title (涂布 = coating, 印刷 = printing, 吹塑 = blowing). Build the file with code. Never invent a number."],
+  ["G2. The file", "Start from a copy of this sample. Keep the sheet names and the two header rows exactly. Delete ALL sample rows. Fill only the stage(s) that are in the PDF. No total rows, no formulas, no blank rows between blocks. Keep this 'Claude Rules' sheet."],
+  ["G3. Order and dates", "Order the days by date, not by PDF page. Several pages or blocks of the same date are ONE day, even if far apart in the PDF. The date is on the first row of the day only."],
+  ["G4. Corrections on the paper", "Crossed out or overwritten = use the correction."],
+  ["G5. Corrections from the user", "If the user says the paper is wrong and gives the right figures, use the user's figures and say so, also when they still do not match a total."],
+  ["G6. Final check", "Reopen the saved file: no sample rows, every page used exactly once, every date present, row count = rows on the paper, every figure re-read against the zoomed page."],
+  ["G7. Reply", "Short, in the user's language: what is in the file, what did not match, unclear figures, anything assumed or left empty. Remind the user to tick 'replace' when importing days already saved."],
+];
+
+export const COATING_RULES = [
+  ["C1. Rows", "One row = one roll, in paper order. A cell holding two rolls (1100/1000 or 750/800) becomes two rows. Rolls written below the printed table count too."],
+  ["C2. Date", "Text month.day as on the paper (12.9)."],
+  ["C3. 'logo', never '60g'", "The handwritten word after the film colour that looks like '60g' is 'logo': write 黑白logo, 白透明logo, 乳白logo, 黑灰logo. Never write 60g."],
+  ["C4. FULL spec on every roll", "The paper writes the full size once and then only the length. In the file EVERY roll has the full spec: 1240*4.2*800, then 1240*4.2*800 (not 800). Carry width and thickness down until the paper writes a new size, date or film. No thickness on the paper: width*length (1240*800). No width either: length only, and report it. Never invent them."],
+  ["C5. Film and raw spec", "Film type goes in the film type columns; a raw size (1270*3.6) goes in the raw spec column even if written in the film column. Ditto marks in the film columns: leave the cell empty."],
+  ["C6. Materials", "105 glue, 108 glue, cross-linker and mesh stay on the SAME row and in the SAME column as on the paper. The ratio written above them (3:1, 4:1, 8:1) is not a quantity."],
+  ["C7. Group total (产出米数)", "On the first row of its group, with the tube count (管子领用数量) beside it. A group the paper did not add up gets YOUR sum of its rolls: no group stays without a total."],
+  ["C8. Totals that do not match", "With code, check every group: sum of rolls = written total, number of rows = tube count. Zoom in and re-read. If the paper is still wrong, keep rolls and total as written."],
+  ["C9. Review sheet", "Add a sheet named مراجعة listing every mismatch: PDF page, Excel row, written total, sum of rolls."],
+  ["C10. Handwriting traps", "7 / 2 (770 is not 720; 5770 is not 5720), thickness 4.2 / 4.6 and 3.6 / 2.6, 6 / 0, overwritten figures. The group total helps to decide. Customer as written (萨达特, Kitchen, EURO)."],
+];
+
+export const PRINTING_RULES = [
+  ["P1. Rows", "One row = one written row of the paper, in paper order, also when the output side is empty. A row with only an output spec (no raw film) is kept. A row with only ✓ ticks is kept as a row with the ticks."],
+  ["P2. Date", "YYYY-MM-DD (2026-12-08), on the first row of the day. A date repeated down the paper is written once. Rows at the top of a sheet above its first written date belong to that date."],
+  ["P3. Glue (水胶)", "7301 is the glue code: write the number 7301 on the first row of the day only (ditto marks below are not repeated). A '734' there is 7301."],
+  ["P4. Ticks", "✓ under 水墨 / 油墨 / 稀释剂 / 甲醇 = TRUE on each row where it is ticked (B-F columns). Rows without a tick stay empty."],
+  ["P5. Raw film (原膜品类)", "黑白 / 黑白印 / 黑白膜 = 黑白膜原膜; 透明印 = 透明膜原膜; 乳白印 = 乳白膜原膜; 灰黑膜印 = 灰黑膜原膜; 灰白膜 = 灰白膜原膜; 复合 = 复合. Empty on the paper = empty."],
+  ["P6. Specs", "Raw (型号规格) and output (产出产品规格型号) as width*thickness*length with *: 1260*2*12000. A thickness added above (2 with a small 2) is 2.2. An unfinished output spec stays empty, with 备注 产出规格未写完."],
+  ["P7. Output type (产出产品品类)", "Only a model number written there (1616, 1605 型号). Leave empty otherwise."],
+  ["P8. 产出米数", "Keep the small figure exactly as written (1, 2): it is not converted into meters."],
+  ["P9. Customer", "Write the full name on EVERY row of its block: ditto marks (: \" 、) and the rows below repeat it until a new name or a new date. A name written over two rows (吉鑫祥 / EURO PLUS) is one name: 吉鑫祥 EURO PLUS, on both rows. Rows before the first name of a block stay empty if nothing marks them. Usual spellings: ALUGRO, STAR PANEL, MANAZIL, DELMAR, BM BOND, AGUT BOND, AURA BOND, LION PEN, EMA PENO, DOLPHIN, KITCHEN LINE, ALCAMORE, KEMET WIN."],
+  ["P10. Remarks (备注): footer notes", "The notes written under the table (glue used / left, methanol, ink barrels) go in 备注 of the FIRST row of that day, joined with ；  e.g. 胶水180KG 余15KG；甲醇75KG. They are NOT added to the material columns."],
+  ["P11. Remarks (备注): ink and meters", "Ink colours written in the 油墨 / 稀释剂 columns go in 备注 of the row where they are written: 油墨：红黑. Barrels: 橙色1桶. A meters note written with an arrow (→5500米) goes in 备注 of its row, not in 产出产品品类. Several notes on one row are joined with ；. A note braced over several rows goes on the first row of the day. Ink barrels written at the bottom beside the glue totals go with the footer notes (P10)."],
+  ["P12. Left empty", "原材料领用数量, 领料人 and 废膜 stay empty unless the paper writes them."],
+];
+
 export function buildProductionSample(year = new Date().getFullYear()) {
   // summary:false = only the three data sheets, no totals row / summary sheet
-  return buildWorkbook({ entries: sampleProductionEntries(year), stages: STAGE_KEYS, from: "", to: "", summary: false, headerLang: "zh" });
+  const wb = buildWorkbook({ entries: sampleProductionEntries(year), stages: STAGE_KEYS, from: "", to: "", summary: false, headerLang: "zh" });
+  addProductionRules(wb);
+  return wb;
+}
+function addProductionRules(wb) {
+  const ws = wb.addWorksheet("Claude Rules");
+  ws.getColumn(1).width = 36; ws.getColumn(2).width = 110;
+  const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+  const band = (text, argb) => {
+    const r = ws.addRow([text]);
+    ws.mergeCells(`A${r.number}:B${r.number}`);
+    r.getCell(1).font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
+    r.getCell(1).fill = fill(argb); r.height = 22;
+  };
+  const rules = (list) => list.forEach(([k, v]) => {
+    const r = ws.addRow([k, v]);
+    r.getCell(1).font = { bold: true };
+    r.eachCell((c) => { c.alignment = { wrapText: true, vertical: "top" }; });
+    r.height = Math.max(30, 16 * Math.ceil(v.length / 100) + 8);
+  });
+  band("INSTRUCTIONS FOR CLAUDE (تعليمات لـ Claude)", "FF1E293B");
+  band("الـ prompt اللي تكتبه (انسخه وابعته مع الـ PDF والملف ده)", "FF475569");
+  PRODUCTION_PROMPTS.forEach(([k, v]) => {
+    const r = ws.addRow([k, v]);
+    r.getCell(1).font = { bold: true };
+    r.getCell(1).alignment = { vertical: "top" };
+    r.getCell(2).alignment = { wrapText: true, vertical: "top", readingOrder: "rtl" };
+    r.getCell(2).fill = fill("FFFEF3C7"); r.height = 52;
+  });
+  band("GENERAL RULES (all sheets)", "FF1E293B"); rules(COMMON_RULES);
+  band("COATING 涂布投产", "FF047857"); rules(COATING_RULES);
+  band("PRINTING 印刷投产", "FFB45309"); rules(PRINTING_RULES);
 }
 export async function downloadProductionSample() {
   download(await buildProductionSample().xlsx.writeBuffer(), "production-import-sample.xlsx");
