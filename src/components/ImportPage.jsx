@@ -34,7 +34,7 @@ export default function ImportPage({ list, customers, onSaved }) {
     setBusy(false);
   };
 
-  const T = lang === "zh" ? ["1. 选择 Excel 文件", "2. 上传扫描 PDF", "3. 核对并保存"] : ["1. Choose the Excel files", "2. Upload the scanned PDF", "3. Check and save"];
+  const T = lang === "ar" ? ["1. اختار ملفات الإكسل", "2. ارفع الـ PDF الممسوح", "3. راجع واحفظ"] : lang === "zh" ? ["1. 选择 Excel 文件", "2. 上传扫描 PDF", "3. 核对并保存"] : ["1. Choose the Excel files", "2. Upload the scanned PDF", "3. Check and save"];
   return (
     <div className="space-y-4 text-slate-900">
       <Step title={T[0]}>

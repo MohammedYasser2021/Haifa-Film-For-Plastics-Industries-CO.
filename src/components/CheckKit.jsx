@@ -8,6 +8,7 @@ import { plain } from "../lib/utils";
 
 // The "Check a month" look, shared by Import and Review old: numbered steps, then one full screen: list | delivery | PDF.
 const TEXT = {
+  ar: { left: "الباقي", all: "الكل", search: "رقم الطلب أو العميل أو الرولات…", none: "مفيش حاجة هنا.", page: "صفحة الـ PDF" },
   en: { left: "Left", all: "All", search: "Order no., customer or rolls…", none: "Nothing here.", page: "PDF page" },
   zh: { left: "待核对", all: "全部", search: "订单号、客户或卷数…", none: "没有内容。", page: "PDF 页码" },
 };

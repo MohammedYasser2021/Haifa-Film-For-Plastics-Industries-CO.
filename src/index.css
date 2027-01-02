@@ -365,3 +365,14 @@ html.dragging-hand, html.dragging-hand * { cursor: grabbing !important; user-sel
 .side-scroll { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,.45) transparent; }
 .side-scroll::-webkit-scrollbar { width: 4px; }
 .side-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,.45); border-radius: 4px; }
+
+/* ---------- Arabic only (RTL) ---------- */
+html[lang="ar"] body { font-family: "Cairo", system-ui, sans-serif; }
+/* mirror direction icons */
+html[dir="rtl"] :is(.lucide-chevron-left, .lucide-chevron-right, .lucide-arrow-left, .lucide-arrow-right, .lucide-panel-left-open, .lucide-panel-left-close, .lucide-log-out) { transform: scaleX(-1); }
+/* numbers, phones and charts stay left-to-right */
+html[dir="rtl"] :is(input[type="number"], input[type="tel"], input[type="email"]) { direction: ltr; text-align: right; }
+html[dir="rtl"] .recharts-wrapper { direction: ltr; }
+/* English or Chinese text inside the Arabic screen keeps its own punctuation order */
+:where(html[dir="rtl"]) :is(p, h1, h2, h3) { unicode-bidi: plaintext; text-align: right; }
+html[lang="ar"] body { line-height: 1.65; }

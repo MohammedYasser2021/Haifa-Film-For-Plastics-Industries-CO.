@@ -6,6 +6,7 @@ import { saveDelivery } from "../lib/api";
 import { readMissingFile, translateRows, planChanges, applyChanges } from "../lib/importMissing";
 
 const TEXT = {
+  ar: { up: "رفع الملف بعد ملؤه", none: "مفيش حاجة جديدة تتطبق من الملف ده.", apply: "تطبيق", cancel: "إلغاء", done: "تسليمات اتعدلت", fail: "تعذر الحفظ (اتغيرت في الوقت ده أو مفيش صلاحية)", wrong: "ده مش ملف البيانات الناقصة", conflict: "مختلف عن المحفوظ", partial: "بعض السطور ليها سعر بالفعل", currency: "مفيش عملة في الملف: هتفضل", files: "الملفات مختلفة: اختار واحد", notFound: "الرقم التعريفي مش موجود", unreadable: "تعذرت قراءة القيمة", brandZh: "تعذرت الترجمة: اكتبها بالإنجليزي، أو علّم عليها عشان تفضل", translated: "ترجمة آلية: راجع وعلّم", all: "تحديد الكل", manual: "محتاجين اختيار يدوي (مش داخلين في تحديد الكل)" },
   en: { up: "Upload filled file", none: "Nothing new to apply in this file.", apply: "Apply", cancel: "Cancel", done: "Deliveries updated", fail: "Could not be saved (changed meanwhile or no permission)", wrong: "This is not a Missing info file",
     conflict: "Different from what is saved", partial: "Some rows already have a price", currency: "No currency in the file: stays", files: "The files disagree: pick one", notFound: "ID not found", unreadable: "Could not read the value", brandZh: "Could not translate: type it in English, or tick to keep it", translated: "Machine translation: check and tick",
     all: "Select all", manual: "need a manual choice (not included in Select all)" },
@@ -21,7 +22,7 @@ export default function MissingImport({ list, label, onChanged }) {
   const [on, setOn] = useState(new Set());
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
-  const s = TEXT[lang === "zh" ? "zh" : "en"];
+  const s = TEXT[lang] || TEXT.en;
 
   const load = async (files) => {
     if (!files.length) return;

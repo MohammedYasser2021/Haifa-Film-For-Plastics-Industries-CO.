@@ -27,10 +27,10 @@ export default function ColorInput({ value, onChange, render = (x) => x, classNa
       <select className={className} value={custom ? OTHER : v} aria-label={label} onChange={(e) => pick(e.target.value)}>
         {!custom && v === "" && <option value="" disabled>{placeholder || "—"}</option>}
         {COLORS.map((c) => <option key={c} value={c}>{render(c)}</option>)}
-        <option value={OTHER}>{lang === "zh" ? "其他颜色…" : "Other colour…"}</option>
+        <option value={OTHER}>{lang === "zh" ? "其他颜色…" : lang === "ar" ? "لون تاني…" : "Other colour…"}</option>
       </select>
       {custom && <input className={className} value={v} autoFocus={typing} aria-label={label}
-        placeholder={lang === "zh" ? "输入颜色" : "Type the colour"} onChange={(e) => onChange(e.target.value)} onBlur={done} />}
+        placeholder={lang === "zh" ? "输入颜色" : lang === "ar" ? "اكتب اللون" : "Type the colour"} onChange={(e) => onChange(e.target.value)} onBlur={done} />}
     </div>
   );
 }

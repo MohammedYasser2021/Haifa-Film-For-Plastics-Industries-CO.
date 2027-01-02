@@ -18,7 +18,7 @@ export default function FitSheet({ width, children }) {
     return () => ro.disconnect();
   }, [width, children]);
   return (
-    <div ref={box} style={{ width: "100%", maxWidth: width, height, margin: "0 auto" }}>
+    <div ref={box} dir="ltr" style={{ width: "100%", maxWidth: width, height, margin: "0 auto" }}>
       <div ref={inner} style={{ width, transform: `scale(${scale})`, transformOrigin: "top left" }}>{children}</div>
     </div>
   );

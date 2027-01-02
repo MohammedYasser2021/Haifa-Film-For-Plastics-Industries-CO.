@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Plus, Copy, Trash2, ClipboardPaste, CalendarDays, FlaskConical, PackageCheck } from "lucide-react";
+import { arTerm } from "../lib/arTerms";
 import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { STAGES, cleanEntry, autoVal, summarize, hasVal, uid, fmtN, fill } from "../lib/production";
@@ -39,7 +40,7 @@ export default function ProductionForm({ entry, onSave, onCancel, onDate, sugges
   const [focusId, setFocusId] = useState(null);
   const [paste, setPaste] = useState(null);   // null = closed, string = open
 
-  const label = (x) => (lang === "zh" ? x.zh : x.en);
+  const label = (x) => (lang === "zh" ? x.zh : lang === "ar" ? arTerm(x.en) : x.en);
   const rawOpts = typeOptions(RAW_FILM_TYPES, lang), outOpts = typeOptions(OUTPUT_PRODUCT_TYPES, lang);
   const up = (k, v) => setD((p) => ({ ...p, [k]: v }));
   const upMat = (k, v) => setD((p) => ({ ...p, mats: { ...p.mats, [k]: v } }));

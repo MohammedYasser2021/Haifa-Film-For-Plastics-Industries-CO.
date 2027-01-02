@@ -85,7 +85,8 @@ export const ZH_CUR = { EGP: "埃及镑", USD: "美元", CNY: "人民币", EUR: 
 export const optText = (v, lang = "en") => (lang === "zh" ? ZH_OPT[v] || v : v);
 export const curText = (v, lang = "en") => (lang === "zh" ? ZH_CUR[v] || v : v);
 const EN_MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const dateText = (iso, lang = "en") => { const [y, m, d] = iso.split("-").map(Number); return lang === "zh" ? `${m}月${d}日` : `${d} ${EN_MON[m - 1]} ${y}`; };
+const AR_MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+export const dateText = (iso, lang = "en") => { const [y, m, d] = iso.split("-").map(Number); if (lang === "ar") return `${d} ${AR_MON[m - 1]} ${y}`; return lang === "zh" ? `${m}月${d}日` : `${d} ${EN_MON[m - 1]} ${y}`; };
 
 // the text of one spec cell in a delivery sheet (Excel / PDF), in the chosen language
 export const specText = (it, key, lang = "en") => {

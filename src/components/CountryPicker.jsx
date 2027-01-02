@@ -16,7 +16,7 @@ export default function CountryPicker({ value, onChange, lang }) {
       <button type="button" onClick={() => { setOpen(!open); setQ(""); }} className={`${input} flex items-center gap-2 text-start`}><Flag code={value} /><span className="truncate">{countryName(value, lang) || "—"}</span></button>
       {open && (
         <div className="absolute z-30 mt-1 w-72 max-w-[85vw] rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
-          <input autoFocus className={input} placeholder={lang === "zh" ? "搜索国家" : "Search country"} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input autoFocus className={input} placeholder={lang === "zh" ? "搜索国家" : lang === "ar" ? "ابحث عن دولة" : "Search country"} value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="mt-1 max-h-64 overflow-y-auto">
             {list.map((r) => <button type="button" key={r.c} onClick={() => { onChange(r.c); setOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-start text-sm text-slate-800 hover:bg-sky-50"><Flag code={r.c} /><span className="flex-1">{r.name}</span><span className="text-slate-400" dir="ltr">+{DIAL[r.c]}</span></button>)}
           </div>

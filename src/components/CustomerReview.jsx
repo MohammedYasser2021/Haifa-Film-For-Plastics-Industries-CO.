@@ -14,6 +14,7 @@ import { normName } from "../lib/customers";
 import { totals, itemSqm, isAdhesive } from "../lib/utils";
 
 const TEXT = {
+  ar: { s1: "1. اختار العميل", s2: "2. ارفع PDF كل شهر وبعدين راجع", pick: "اختار عميل…", up: "رفع PDF", swap: "تغيير الـ PDF", open: "مراجعة", all: "كل الشهور", correct: "صح", done: "تمت المراجعة", undo: "إلغاء المراجعة", edit: "تعديل", nextMonth: "الشهر اللي بعده", title: "مراجعة العميل", failed: "تعذر الحفظ", note: "علامات المراجعة و PDF كل شهر محفوظين على الكمبيوتر والمتصفح ده بس." },
   en: { s1: "1. Choose the customer", s2: "2. Upload each month's PDF, then review", pick: "Choose a customer…", up: "Upload PDF", swap: "Change PDF", open: "Review", all: "All months", correct: "Correct", done: "Reviewed", undo: "Not reviewed", edit: "Edit", nextMonth: "Next month", title: "Customer review", failed: "Could not save", note: "Review marks and each month's PDF are remembered on this computer and browser only." },
   zh: { s1: "1. 选择客户", s2: "2. 上传每个月的 PDF 后核对", pick: "选择客户…", up: "上传 PDF", swap: "更换 PDF", open: "核对", all: "所有月份", correct: "正确", done: "已核对", undo: "取消核对", edit: "修改", nextMonth: "下个月", title: "按客户核对", failed: "保存失败", note: "核对标记和每月的 PDF 仅保存在本机当前浏览器。" },
 };

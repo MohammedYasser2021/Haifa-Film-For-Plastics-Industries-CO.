@@ -1,3 +1,4 @@
+import { AR_COUNTRY } from "./arTerms";
 // Chinese renderings of company descriptions, job titles and countries (English is the source text).
 export const ZH_DESC = {
   "Silicone release coating, silicone adhesive, UV release silicone (manufacturer + trader). Confirmed from supplier listing.": "有机硅离型涂层、有机硅胶粘剂、UV离型硅（制造商兼贸易商）。已据供应商名录确认。",
@@ -55,5 +56,5 @@ export const ZH_ROLE = {
 };
 export const ZH_COUNTRY = { China: "中国", Egypt: "埃及", Syria: "叙利亚", UAE: "阿联酋", Indonesia: "印度尼西亚", KSA: "沙特阿拉伯", Oman: "阿曼", Poland: "波兰", Turkey: "土耳其" };
 export const FLAG = { China: "🇨🇳", Egypt: "🇪🇬", Syria: "🇸🇾", UAE: "🇦🇪", Indonesia: "🇮🇩", KSA: "🇸🇦", Oman: "🇴🇲", Poland: "🇵🇱", Turkey: "🇹🇷" };
-export const trCountry = (c, zh) => c.split(" / ").map((x) => (zh ? ZH_COUNTRY[x] || x : x)).join(" / ");
+export const trCountry = (c, lang) => c.split(" / ").map((x) => (lang === "zh" ? ZH_COUNTRY[x] || x : lang === "ar" ? AR_COUNTRY[x] || x : x)).join(" / ");
 export const flagsOf = (c) => c.split(" / ").map((x) => FLAG[x] || "").join("");

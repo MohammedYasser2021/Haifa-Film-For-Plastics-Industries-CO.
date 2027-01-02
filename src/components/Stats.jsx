@@ -30,7 +30,7 @@ export default function Stats({ list, caption }) {
 
   return (
     <section className="mb-4 sm:mb-6" aria-label={t("summaryFor")}>
-      {caption && <p className="mb-2 text-sm text-slate-500">{t("summaryFor")} <span className="rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-700">{caption}</span></p>}
+      {caption && <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-slate-500">{t("summaryFor")} <span className="rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-700">{caption}</span></p>}
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <Card Icon={Package} tone="bg-sky-50 text-sky-600" label={t("count")}><p className={val}>{grp(list.length)}</p></Card>
         <Card Icon={Layers} tone="bg-sky-50 text-sky-600" label={t("qty")}><p className={val}>{grp(qty)}</p></Card>

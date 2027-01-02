@@ -31,7 +31,7 @@ export default function DeliverySheet({ delivery: d, exporting = false, lang = "
         ))}
         <tr style={px(25)} className="text-[14.7px] font-bold" >
           <td colSpan={left} className={cell} style={{ background: "#FFFF00" }}>Delivery Date（发货日期）</td>
-          <td colSpan={right} className={cell} style={{ background: "#FFFF00" }}>{dateText(d.date, lang)}</td>
+          <td colSpan={right} className={cell} style={{ background: "#FFFF00" }}>{dateText(d.date, lang === "ar" ? "en" : lang)}</td>
         </tr>
         <tr style={px(49.5)} className="text-[13.3px] font-bold">
           {(adh

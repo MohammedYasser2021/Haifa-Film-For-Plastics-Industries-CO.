@@ -178,7 +178,7 @@ export default function ImportReview({ built, customers, onSaved, scans = [], up
         </div>
       </div>
 
-      {scans.length > 0 && <button type="button" onClick={() => setTable((v) => !v)} className="w-full p-3 text-sm font-semibold text-sky-700">{lang === "zh" ? (table ? "隐藏明细表" : "显示明细表") : table ? "Hide the table" : "Show the table"}</button>}
+      {scans.length > 0 && <button type="button" onClick={() => setTable((v) => !v)} className="w-full p-3 text-sm font-semibold text-sky-700">{lang === "zh" ? (table ? "隐藏明细表" : "显示明细表") : lang === "ar" ? (table ? "إخفاء الجدول" : "عرض الجدول") : table ? "Hide the table" : "Show the table"}</button>}
       {(!scans.length || table) && <>
       {missEntries.length > 0 && <div className="border-b border-slate-100 bg-slate-50/50 p-3 sm:p-4"><MissingSender entries={missEntries} title={`${t("missImportTitle")} (${missEntries.length})`} hint={t("missImportHint")} /></div>}
 

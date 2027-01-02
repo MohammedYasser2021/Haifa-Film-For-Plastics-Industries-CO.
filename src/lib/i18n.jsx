@@ -1,4 +1,9 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { ar } from "./i18nAr";
+import { AR_OPT, AR_CUR } from "./arTerms";
+import { supabase } from "./supabase";
+import { shortName } from "./usernames";
+const ARABIC_USERS = ["mohammed"];
 import { extra } from "./i18nExtra";
 import { prod } from "./i18nProduction";
 import { addons } from "./i18nAddons";
@@ -12,15 +17,33 @@ duplicate: "Duplicate", navDeliveries: "Deliveries", reports: "Reports", periodR
 sort_newest: "最新优先", sort_oldest: "最早优先", sort_added_new: "最近添加", sort_added_old: "最早添加", sort_buyer_az: "买家 A → Z", sort_buyer_za: "买家 Z → A", sort_order_az: "订单号 A → Z", sort_order_za: "订单号 Z → A", sort_total_hi: "总价：高 → 低", sort_total_lo: "总价：低 → 高", sort_sqm_hi: "平方数：高 → 低", sort_sqm_lo: "平方数：低 → 高", sort_qty_hi: "数量：高 → 低", sort_qty_lo: "数量：低 → 高",
 duplicate: "复制", navDeliveries: "发货单", reports: "报表", periodReport: "期间报表", buyersReport: "买家报表", monthly: "按月", yearly: "按年", metric: "图表", metricSqm: "总平方数", metricQty: "卷数", metricTotal: "金额", change: "变化", period: "期间", exportReport: "导出 Excel", noData: "所选条件下没有数据。", lastDelivery: "最近发货", back: "返回", statement: "对账单", nDeliveries: "发货单数", currencyNote: "金额仅包含所选货币的发货单。", year: "年份", allYears: "全部年份", allMonths: "全部", roll: "卷", meter: "米", generate: "生成", copy: "复制", copied: "已复制", pwHint: "密码已加密保存，无法查看。如需重置请输入新密码。", users: "用户", addUser: "添加用户", editUser: "编辑用户", fullName: "姓名", role: "角色", owner: "所有者", admin: "管理员", editor: "编辑", guest: "访客", lastLogin: "最近登录", never: "从未", newPassword: "新密码（留空则不修改）", passwordMin: "密码（至少8位）", confirmDeleteUser: "删除用户", guestWelcome: "欢迎", guestSoon: "我们的产品目录即将在此上线。", onlyAdmin: "只有管理员可以删除。", signIn: "登录", email: "邮箱", password: "密码", signOut: "退出", loginError: "邮箱或密码错误。", loading: "加载中…", saveError: "保存失败，请重试。", conflict: "其他人已修改此发货单。请关闭窗口，刷新后重试。", noAccess: "您的账号暂无权限，请联系管理员。", loadError: "数据加载失败。", count: "发货单数", item: "明细", subtitle: "创建、管理并导出发货清单", editTitle: "编辑发货单", title: "发货清单", newDelivery: "新建发货单", buyer: "买家", orderNo: "订单号", date: "发货日期", qty: "数量", sqm: "总平方数", total: "总价", actions: "操作", view: "查看", edit: "编辑", delete: "删除", excel: "下载 Excel", pdf: "下载 PDF", search: "搜索买家 / 订单号", from: "从", to: "至", currency: "货币", all: "全部", color: "颜色", logo: "印刷", viscosity: "粘度", thickness: "厚度 (mic)", width: "宽度 (米)", length: "米数 (米)", price: "单价 / 平方米", addRow: "添加行", notes: "备注", receiver: "收货人签字", save: "保存", cancel: "取消", confirmDelete: "确定删除此发货单？", empty: "没有找到发货单。", grandTotal: "全部发货单合计", details: "发货单详情", clear: "清除筛选", supplier: "卖家", orderHint: "HF + 客户代码会自动填写，请接着输入日期，例如 20261101。", rows: "明细", required: "买家、日期，以及每一行的宽度、米数和卷数为必填项（胶膜需填净重）。其余可以以后补充。" },
 };
-const dict = { en: { ...base.en, ...extra.en, ...prod.en, ...addons.en, ...missingTexts.en }, zh: { ...base.zh, ...extra.zh, ...prod.zh, ...addons.zh, ...missingTexts.zh } };
+const dict = { en: { ...base.en, ...extra.en, ...prod.en, ...addons.en, ...missingTexts.en }, zh: { ...base.zh, ...extra.zh, ...prod.zh, ...addons.zh, ...missingTexts.zh }, ar };
+const AR_M = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
 const EN_M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const Ctx = createContext();
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(localStorage.getItem("lang") || "en");
-  const change = (l) => { localStorage.setItem("lang", l); setLang(l); };
-  return <Ctx.Provider value={{ lang, setLang: change, t: (k) => dict[lang][k] || k,
-    o: (v) => (lang === "zh" ? zhOpt[v] || v : v),
-    c: (v) => (lang === "zh" ? `${v} ${zhCur[v] || ""}`.trim() : v),
-    m: (n) => (lang === "zh" ? `${n}月` : EN_M[n - 1]) }}>{children}</Ctx.Provider>;
+  const [base_, setBase] = useState(localStorage.getItem("lang") || "en");
+  const [arChoice, setArChoice] = useState(localStorage.getItem("lang_ar_on") || "");
+  const [canAr, setCanAr] = useState(false);
+  useEffect(() => {
+    const check = (s) => setCanAr(ARABIC_USERS.includes(shortName(s?.user?.email)));
+    supabase.auth.getSession().then(({ data }) => check(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => check(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  const lang = canAr && arChoice === "ar" ? "ar" : base_;
+  useEffect(() => {
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.documentElement.lang = lang;
+  }, [lang]);
+  const change = (l) => {
+    const on = l === "ar" ? "ar" : "";
+    localStorage.setItem("lang_ar_on", on); setArChoice(on);
+    if (!on) { localStorage.setItem("lang", l); setBase(l); }
+  };
+  return <Ctx.Provider value={{ lang, canAr, setLang: change, t: (k) => dict[lang][k] || dict.en[k] || k,
+    o: (v) => (lang === "zh" ? zhOpt[v] || v : lang === "ar" ? AR_OPT[v] || v : v),
+    c: (v) => (lang === "zh" ? `${v} ${zhCur[v] || ""}`.trim() : lang === "ar" ? `${v} ${AR_CUR[v] || ""}`.trim() : v),
+    m: (n) => (lang === "zh" ? `${n}月` : lang === "ar" ? AR_M[n - 1] : EN_M[n - 1]) }}>{children}</Ctx.Provider>;
 }
 export const useI18n = () => useContext(Ctx);

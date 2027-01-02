@@ -219,10 +219,10 @@ export default function App() {
         <Modal size="max-w-[96rem]" title={t("navImport")} subtitle={t("importSub")} onClose={close}>
           <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-3 sm:p-6">
             <div className="mb-4 grid gap-2 sm:grid-cols-4">
-              {[["import", t("navImport"), lang === "zh" ? "从 Excel 添加新发货单" : "Add new deliveries from Excel"],
-                ["customer", lang === "zh" ? "按客户核对" : "Customer review", lang === "zh" ? "一个客户的所有月份" : "One customer, all months"],
-                ["month", lang === "zh" ? "按月核对" : "Check a month", lang === "zh" ? "系统数据对照扫描 PDF" : "What is saved, against the PDF"],
-                ["old", lang === "zh" ? "核对旧单" : "Review old", lang === "zh" ? "系统数据对照 Excel" : "What is saved, against Excel"]].map(([k, label, hint]) => {
+              {[["import", t("navImport"), lang === "zh" ? "从 Excel 添加新发货单" : lang === "ar" ? "إضافة تسليمات جديدة من الإكسل" : "Add new deliveries from Excel"],
+                ["customer", lang === "zh" ? "按客户核对" : lang === "ar" ? "مراجعة العميل" : "Customer review", lang === "zh" ? "一个客户的所有月份" : lang === "ar" ? "عميل واحد، كل الشهور" : "One customer, all months"],
+                ["month", lang === "zh" ? "按月核对" : lang === "ar" ? "مراجعة شهر" : "Check a month", lang === "zh" ? "系统数据对照扫描 PDF" : lang === "ar" ? "المحفوظ مقابل الـ PDF" : "What is saved, against the PDF"],
+                ["old", lang === "zh" ? "核对旧单" : lang === "ar" ? "مراجعة القديم" : "Review old", lang === "zh" ? "系统数据对照 Excel" : lang === "ar" ? "المحفوظ مقابل الإكسل" : "What is saved, against Excel"]].map(([k, label, hint]) => {
                 const on = (modal.tab || "import") === k;
                 return (
                   <button key={k} onClick={() => setModal({ type: "import", tab: k })} className={`rounded-2xl border-2 px-4 py-3 text-start transition ${on ? "border-sky-600 bg-sky-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-sky-300"}`}>

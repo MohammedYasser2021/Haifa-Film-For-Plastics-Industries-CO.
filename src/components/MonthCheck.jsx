@@ -14,6 +14,7 @@ import { totals, itemSqm, isAdhesive, num, plain } from "../lib/utils";
 
 // Check what is SAVED in the system, one month at a time, against the scanned PDF of that month.  No Excel file needed.
 const TEXT = {
+  ar: { step1: "1. اختار الشهر", step2: "2. ارفع PDF الشهر ده", step3: "3. ابدأ المراجعة", start: "ابدأ المراجعة", cont: "كمّل المراجعة", deliveries: "تسليم", rolls: "الرولات", sqm: "م²", kg: "كجم", checked: "اتراجع", left: "الباقي", all: "الكل", search: "رقم الطلب أو العميل أو الرولات…", correct: "صح", correctDone: "تمت المراجعة", fix: "تصليح", page: "صفحة الـ PDF", hint: "زرار \"صح\" بيحتفظ كمان بالصفحة دي مع التسليم.", free: "صفحات لسه متربطتش", none: "مفيش حاجة هنا.", allDone: "الشهر كله اتراجع.", empty: "لسه مفيش تسليمات محفوظة.", failed: "تعذر الحفظ" },
   en: { step1: "1. Choose the month", step2: "2. Upload the PDF of that month", step3: "3. Start checking", start: "Start checking", cont: "Continue checking", deliveries: "deliveries", rolls: "Rolls", sqm: "m²", kg: "kg",
     checked: "checked", left: "Left", all: "All", search: "Order no., customer or rolls…", correct: "Correct", correctDone: "Checked", fix: "Fix", page: "PDF page", hint: "“Correct” also keeps this page on the delivery.", free: "Pages not linked yet", none: "Nothing here.", allDone: "The whole month is checked.", empty: "No saved deliveries yet.", failed: "Could not save" },
   zh: { step1: "1. 选择月份", step2: "2. 上传该月的 PDF", step3: "3. 开始核对", start: "开始核对", cont: "继续核对", deliveries: "张发货单", rolls: "卷数", sqm: "平方米", kg: "公斤",

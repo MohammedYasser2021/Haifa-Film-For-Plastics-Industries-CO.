@@ -5,6 +5,7 @@ import { useI18n } from "../lib/i18n";
 import { useFeedback } from "./Feedback";
 import { saveCustomer } from "../lib/api";
 import { normName } from "../lib/customers";
+import { AR_CAT, AR_ROLE, AR_DESC } from "../lib/arTerms";
 import { ZH_DESC, ZH_ROLE, trCountry, flagsOf } from "../lib/contactsI18n";
 
 /* colour per type: soft badge, solid accent (card edge + avatar) */
@@ -25,7 +26,7 @@ const initials = (n) => n.replace(/\(.*?\)/g, "").split(/[\s/–-]+/).filter((w)
 const KEY = "contactCatOverrides";
 const loadOv = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
 const saveOv = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); return true; } catch { return false; } };
-const catName = (k, lang) => (lang === "zh" ? CATS[k].zh : CATS[k].en);
+const catName = (k, lang) => (lang === "zh" ? CATS[k].zh : lang === "ar" ? AR_CAT[k] || CATS[k].en : CATS[k].en);
 
 /* ---- tooltip drawn by the page (not the browser's own title="" box) ---- */
 const Tip = ({ text, children, end = false }) => (
@@ -74,7 +75,7 @@ function Person({ p, company, t, lang, copy }) {
   const subject = encodeURIComponent(fill(t("cx_mailSubject"), company));
   const body = encodeURIComponent(fill(t("cx_mailBody"), first));
   const waText = encodeURIComponent(fill(t("cx_waText"), first));
-  const role = p.r ? (lang === "zh" ? ZH_ROLE[p.r] || p.r : p.r) : "";
+  const role = p.r ? (lang === "zh" ? ZH_ROLE[p.r] || p.r : lang === "ar" ? AR_ROLE[p.r] || p.r : p.r) : "";
   const { success } = useFeedback();
 
   // whatsapp:// opens the installed app; if nothing handles it, the browser stays put and we fall back to WhatsApp Web
@@ -229,7 +230,7 @@ function TypeDialog({ company, saved, onSave, onReset, onClose, t, lang }) {
 function Company({ c, kind, saved, onEdit, onAdd, customer, t, lang, copy }) {
   const tone = TONE[CATS[kind].color];
   const unconfirmed = c.chk && !saved;
-  const desc = c.desc ? (lang === "zh" ? ZH_DESC[c.desc] || c.desc : c.desc) : "";
+  const desc = c.desc ? (lang === "zh" ? ZH_DESC[c.desc] || c.desc : lang === "ar" ? AR_DESC[c.desc] || c.desc : c.desc) : "";
   const ghost = "inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700";
   return (
     <article className="group/card flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-md sm:h-[24rem] sm:p-5">
@@ -238,7 +239,7 @@ function Company({ c, kind, saved, onEdit, onAdd, customer, t, lang, copy }) {
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-[15px] font-bold leading-snug text-slate-900" dir="auto">{c.name}</h3>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-            <span><span className="me-1">{flagsOf(c.country)}</span>{trCountry(c.country, lang === "zh")}</span>
+            <span><span className="me-1">{flagsOf(c.country)}</span>{trCountry(c.country, lang)}</span>
             <span className="inline-flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />{catName(kind, lang)}</span>
             {unconfirmed
               ? <Tip text={t("cx_unconfirmed")}><span className="inline-flex items-center text-amber-500"><AlertTriangle size={13} /></span></Tip>
@@ -300,7 +301,7 @@ export default function ContactsPage({ customers = [], onCustomersChanged }) {
       if (onlyCheck && !(c.chk && !ov[c.id])) return false;
       if (!s) return true;
       const zh = lang === "zh";
-      return JSON.stringify([c.name, c.desc, zh && ZH_DESC[c.desc], c.addr, c.web, c.country, c.people, CATS[k].en, CATS[k].zh]).toLowerCase().includes(s);
+      return JSON.stringify([c.name, c.desc, zh && ZH_DESC[c.desc], lang === "ar" && [AR_DESC[c.desc], AR_CAT[k]], c.addr, c.web, c.country, c.people, CATS[k].en, CATS[k].zh]).toLowerCase().includes(s);
     }).sort((a, b) => a.name.localeCompare(b.name));
   }, [q, cat, country, onlyCheck, ov, lang]);
 
@@ -309,7 +310,7 @@ export default function ContactsPage({ customers = [], onCustomersChanged }) {
       {dot && <span className={`h-2 w-2 rounded-full ${dot}`} />}{label} <span className="opacity-60">{counts[k] || 0}</span>
     </button>
   );
-  const countryOpts = [{ value: "all", label: t("cx_allCountries") }, ...countries.map((c) => ({ value: c, label: `${flagsOf(c)} ${trCountry(c, lang === "zh")}`.trim() }))];
+  const countryOpts = [{ value: "all", label: t("cx_allCountries") }, ...countries.map((c) => ({ value: c, label: `${flagsOf(c)} ${trCountry(c, lang)}`.trim() }))];
   const unconfirmedCount = COMPANIES.filter((c) => c.chk && !ov[c.id]).length;
 
   return (

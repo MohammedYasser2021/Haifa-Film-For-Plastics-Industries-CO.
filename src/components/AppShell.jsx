@@ -22,7 +22,9 @@ const NAV = [
 ];
 
 export default function AppShell({ page, onPage, role, email, onSignOut, badges = {}, children }) {
-  const { t, lang, setLang } = useI18n();
+  const { t, lang, setLang, canAr } = useI18n();
+  const langs = canAr ? ["en", "zh", "ar"] : ["en", "zh"];
+  const nextLang = langs[(langs.indexOf(lang) + 1) % langs.length];
   const [more, setMore] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sidebar") === "collapsed");
   useEffect(() => localStorage.setItem("sidebar", collapsed ? "collapsed" : "open"), [collapsed]);
@@ -66,7 +68,7 @@ export default function AppShell({ page, onPage, role, email, onSignOut, badges 
 
         {collapsed ? (
           <div className="flex shrink-0 flex-col items-center gap-2 border-t border-slate-100 py-4 [@media(max-height:780px)]:gap-1 [@media(max-height:780px)]:py-2">
-            <button onClick={() => setLang(lang === "en" ? "zh" : "en")} title={t("language")} className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600 hover:bg-slate-200">{lang === "en" ? "中" : "EN"}</button>
+            <button onClick={() => setLang(nextLang)} title={t("language")} className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600 hover:bg-slate-200">{{ en: "EN", zh: "中", ar: "ع" }[nextLang]}</button>
             <ThemeToggle />
             <div title={shortName(email)} className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 text-sm font-semibold text-sky-700">{initial}</div>
             <button title={t("signOut")} onClick={onSignOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><LogOut size={18} /></button>

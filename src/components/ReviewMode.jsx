@@ -11,6 +11,7 @@ const fill = (s, args) => args.reduce((x, a, i) => x.replaceAll(`{${i}}`, String
 const ranges = (text) => text.replace(/\d+(?:, \d+)+/g, (run) => run.split(", ").map(Number).reduce((a, p) => { const l = a[a.length - 1]; if (l && p === l[1] + 1) l[1] = p; else a.push([p, p]); return a; }, []).map(([x, y]) => (x === y ? x : `${x}–${y}`)).join(", "));
 
 const TEXT = {
+  ar: { correct: "صح", done: "تمت المراجعة", count: "تسليم في الإكسل", sheet: "إجمالي الورقة مختلف:", saved: "موجود في السيستم.", maybe: "ممكن يكون موجود في السيستم.", anyway: "احفظه برضه كتسليم جديد" },
   en: { correct: "Correct", done: "Reviewed", count: "deliveries in the Excel", sheet: "The paper total is different:", saved: "Already in the system.", maybe: "May already be in the system.", anyway: "Save it anyway as a new delivery" },
   zh: { correct: "正确", done: "已核对", count: "张发货单（Excel）", sheet: "与单据合计不一致：", saved: "系统中已有。", maybe: "系统中可能已有。", anyway: "仍作为新发货单保存" },
 };

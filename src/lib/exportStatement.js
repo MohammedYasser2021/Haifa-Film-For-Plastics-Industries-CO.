@@ -7,13 +7,14 @@ import StatementPage, { PAGE_W, PAGE_H, ROWS_FIRST, ROWS_NEXT } from "../compone
 import { buildStatement, todayIso } from "./receivables";
 import { totals, plain, curText } from "./utils";
 
-const METHOD = { en: { cash: "Cash", transfer: "Bank transfer", cheque: "Cheque", other: "Other" }, zh: { cash: "现金", transfer: "转账", cheque: "支票", other: "其他" } };
+const METHOD = {
+  ar: { cash: "نقدي", transfer: "تحويل بنكي", cheque: "شيك", other: "أخرى" }, en: { cash: "Cash", transfer: "Bank transfer", cheque: "Cheque", other: "Other" }, zh: { cash: "现金", transfer: "转账", cheque: "支票", other: "其他" } };
 
 // one statement line -> printable row (document no., quantities / method + reference)
 function toRow(l, lang) {
   if (l.kind === "delivery") {
     const T = totals(l.delivery);
-    return { date: l.date, kind: "delivery", debit: l.debit, credit: 0, balance: l.balance, text: `${l.ref || "—"}  ·  ${plain(T.qty)} ${lang === "zh" ? "卷" : "rolls"}${T.sqm ? ` · ${plain(T.sqm)} m²` : ""}` };
+    return { date: l.date, kind: "delivery", debit: l.debit, credit: 0, balance: l.balance, text: `${l.ref || "—"}  ·  ${plain(T.qty)} ${lang === "zh" ? "卷" : lang === "ar" ? "رول" : "rolls"}${T.sqm ? ` · ${plain(T.sqm)} m²` : ""}` };
   }
   const bits = [METHOD[lang]?.[l.method] || l.method, l.ref, l.notes].filter(Boolean);
   return { date: l.date, kind: "payment", debit: 0, credit: l.credit, balance: l.balance, text: bits.join("  ·  ") };

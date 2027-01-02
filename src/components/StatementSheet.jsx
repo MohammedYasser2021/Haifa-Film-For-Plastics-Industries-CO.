@@ -7,6 +7,7 @@ export const PAGE_W = 794, PAGE_H = 1123;
 export const ROWS_FIRST = 17, ROWS_NEXT = 30;
 
 const TX = {
+  ar: { title: "كشف حساب", customer: "العميل", currency: "العملة", period: "الفترة", asOf: "حتى تاريخ", all: "كل التواريخ", date: "التاريخ", doc: "المستند", ref: "المرجع", desc: "البيان", debit: "المُسلَّم (مدين)", credit: "المدفوع (دائن)", balance: "الرصيد", opening: "رصيد مرحّل", delivery: "تسليم", payment: "دفعة", closing: "الرصيد المستحق", totals: "الإجماليات", page: "صفحة", of: "من", aging: "أعمار التسليمات غير المدفوعة", b0: "0–30 يوم", b30: "31–60 يوم", b60: "61–90 يوم", b90: "أكتر من 90", credit_note: "رصيد لصالحكم", thanks: "برجاء سداد الرصيد المستحق. لو فيه أي اختلاف كلمونا.", rolls: "رول", m2: "م²", cash: "نقدي", transfer: "تحويل بنكي", cheque: "شيك", other: "أخرى" },
   en: { title: "Statement of Account", customer: "Customer", currency: "Currency", period: "Period", asOf: "As of", all: "All dates", date: "Date", doc: "Document", ref: "Reference", desc: "Description", debit: "Delivered (debit)", credit: "Paid (credit)", balance: "Balance",
     opening: "Balance brought forward", delivery: "Delivery", payment: "Payment", closing: "Balance due", totals: "Totals", page: "Page", of: "of", aging: "Aging of unpaid deliveries", b0: "0–30 days", b30: "31–60 days", b60: "61–90 days", b90: "Over 90",
     credit_note: "Credit in your favour", thanks: "Please settle the balance due. If you find any difference, contact us.", rolls: "rolls", m2: "m²", cash: "Cash", transfer: "Bank transfer", cheque: "Cheque", other: "Other" },
@@ -22,7 +23,7 @@ export default function StatementPage({ lang = "en", party, currency, from, to, 
   const s = TX[lang] || TX.en;
   const m = (v) => money(v);
   return (
-    <div style={{ width: PAGE_W, height: PAGE_H, background: "#fff", color: "#0f172a", fontFamily: FONT, padding: "40px 44px", boxSizing: "border-box", position: "relative" }}>
+    <div dir={lang === "ar" ? "rtl" : "ltr"} style={{ width: PAGE_W, height: PAGE_H, background: "#fff", color: "#0f172a", fontFamily: FONT, padding: "40px 44px", boxSizing: "border-box", position: "relative" }}>
       {isFirst && (
         <>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "3px solid #f59e0b", paddingBottom: 12 }}>

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Plus, Copy, Trash2, RotateCcw, AlertTriangle } from "lucide-react";
+import { arTerm } from "../lib/arTerms";
 import { useI18n } from "../lib/i18n";
 import { STAGES, SPEC_RE, autoVal, coatLen, fill, fmtN, hasVal, uid } from "../lib/production";
 import { emptyBatch, specsSum, autoTotal, withTotal, differsBy } from "../lib/coating";
@@ -16,14 +17,14 @@ export default function CoatingBatches({ batches, onChange, suggest, errors }) {
   const { t, lang } = useI18n();
   const [focusId, setFocusId] = useState(null);
   const st = STAGES.coat;
-  const L = (k) => { const f = STAGES.coat.lines.find((x) => x.k === k); return lang === "zh" ? f.zh : f.en; };
+  const L = (k) => { const f = STAGES.coat.lines.find((x) => x.k === k); return lang === "zh" ? f.zh : lang === "ar" ? arTerm(f.en) : f.en; };
   const rawOpts = typeOptions(RAW_FILM_TYPES, lang), outOpts = typeOptions(OUTPUT_PRODUCT_TYPES, lang);
 
   const setB = (id, fn) => onChange(batches.map((b) => (b.id === id ? fn(b) : b)));
   const up = (id, k, v) => setB(id, (b) => ({ ...b, [k]: v }));
   const setSpec = (id, sid, v) => setB(id, (b) => ({ ...b, specs: b.specs.map((s) => (s._id === sid ? { ...s, spec: v } : s)) }));
   const setMat = (id, sid, k, v) => setB(id, (b) => ({ ...b, specs: b.specs.map((s) => (s._id === sid ? { ...s, mats: { ...(s.mats || {}), [k]: v } } : s)) }));
-  const M = (k) => { const m = st.mats.find((x) => x.k === k); return lang === "zh" ? m.zh : m.en; };
+  const M = (k) => { const m = st.mats.find((x) => x.k === k); return lang === "zh" ? m.zh : lang === "ar" ? arTerm(m.en) : m.en; };
   const addSpec = (id, at) => { const n = uid(); setB(id, (b) => { const a = [...b.specs]; a.splice(at === undefined ? a.length : at, 0, { _id: n, spec: "", mats: {} }); return { ...b, specs: a }; }); setFocusId(n); };
   const dupSpec = (id, i) => { const n = uid(); setB(id, (b) => { const a = [...b.specs]; a.splice(i + 1, 0, { _id: n, spec: a[i].spec, mats: {} }); return { ...b, specs: a }; }); setFocusId(n); };
   const delSpec = (id, sid) => setB(id, (b) => ({ ...b, specs: b.specs.length > 1 ? b.specs.filter((s) => s._id !== sid) : [{ _id: uid(), spec: "", mats: {} }] }));
@@ -58,7 +59,7 @@ export default function CoatingBatches({ batches, onChange, suggest, errors }) {
             </div>
 
             {/* ---- columns in the same order and with the same headings as the Excel sheet ---- */}
-            <Chip>{lang === "zh" ? st.groups[0].zh : st.groups[0].en}</Chip>
+            <Chip>{lang === "zh" ? st.groups[0].zh : lang === "ar" ? arTerm(st.groups[0].en) : st.groups[0].en}</Chip>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <div className="col-span-2 lg:col-span-1"><span className={lab}>{L("rawType")}</span>
                 <SearchSelect compact value={b.rawType} onChange={(v) => up(b.id, "rawType", v)} options={rawOpts} showUnknown clearLabel={t("p_clearValue")} placeholder={t("p_choose")} /></div>
@@ -68,7 +69,7 @@ export default function CoatingBatches({ batches, onChange, suggest, errors }) {
                 <input className={`${inp} text-end tabular-nums`} inputMode="decimal" value={b.rawMeters} placeholder={rawAuto !== "" ? String(rawAuto) : ""} onChange={(e) => up(b.id, "rawMeters", e.target.value)} /></label>
             </div>
 
-            <Chip>{lang === "zh" ? st.groups[1].zh : st.groups[1].en}</Chip>
+            <Chip>{lang === "zh" ? st.groups[1].zh : lang === "ar" ? arTerm(st.groups[1].en) : st.groups[1].en}</Chip>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="col-span-2 lg:col-span-2"><span className={lab}>{L("outType")}</span>
                 <SearchSelect compact value={b.outType} onChange={(v) => up(b.id, "outType", v)} options={outOpts} showUnknown clearLabel={t("p_clearValue")} placeholder={t("p_choose")} /></div>
@@ -93,7 +94,7 @@ export default function CoatingBatches({ batches, onChange, suggest, errors }) {
 
             <div className="mt-3">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-600">{L("outSpec")} <span className="font-normal text-slate-400">· {st.mats.map((m) => (lang === "zh" ? m.zh : m.en)).join(" / ")}</span></span>
+                <span className="text-xs font-semibold text-slate-600">{L("outSpec")} <span className="font-normal text-slate-400">· {st.mats.map((m) => (lang === "zh" ? m.zh : lang === "ar" ? arTerm(m.en) : m.en)).join(" / ")}</span></span>
                 <span className="text-xs text-slate-500">{t("p_specsSum")}: <b className="tabular-nums text-slate-800">{fmtN(sum)}</b></span>
               </div>
               <div className="space-y-1.5">

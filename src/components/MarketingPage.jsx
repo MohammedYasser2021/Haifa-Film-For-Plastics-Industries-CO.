@@ -8,6 +8,7 @@ import { PHONES, EMAIL, card } from "../lib/quote";
 import { CATALOGS, buildCatalog } from "../lib/catalog";
 
 const TEXT = {
+  ar: { tabs: { leads: "العملاء المحتملين", quote: "عرض سعر", catalogue: "الكتالوج" }, hero: "أفلام حماية وشرائط لاصقة وتغليف، بالمقاس المطلوب", egypt: "مصنعنا في مصر · العاشر من رمضان، منطقة الـ 6 مليون", catalogues: "كتالوج المنتجات", sub: "18 صفحة · كل المنتجات والمواصفات", open: "فتح", download: "تحميل", share: "مشاركة", done: "الكتالوج جاهز", fail: "تعذر تجهيز الكتالوج. جرب تاني.", noShare: "المتصفح ده مش بيدعم مشاركة الملفات، فالكتالوج اتحمل. ارفقه في الواتساب." },
   en: { tabs: { leads: "My leads", quote: "Quotation", catalogue: "Catalogue" }, hero: "Protective films, tapes and packaging, made to size", egypt: "Our factory in Egypt · 10th of Ramadan, 6 Million area", catalogues: "Product catalogue", sub: "18 pages · all products and specifications", open: "Open", download: "Download", share: "Share", done: "Catalogue ready", fail: "The catalogue could not be prepared. Try again.", noShare: "This browser cannot share files, so the catalogue was downloaded. Attach it in WhatsApp." },
   zh: { tabs: { leads: "意向客户", quote: "报价单", catalogue: "产品目录" }, hero: "保护膜、胶带与包装材料，按需定制", egypt: "埃及工厂 · 斋月十日城 600万区", catalogues: "产品目录", sub: "18 页 · 全部产品与参数", open: "打开", download: "下载", share: "分享", done: "目录已生成", fail: "目录生成失败，请重试。", noShare: "此浏览器无法分享文件，已改为下载，请在 WhatsApp 中添加附件。" },
 };
